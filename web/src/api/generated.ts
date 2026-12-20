@@ -106,6 +106,7 @@ export interface ResourceGrantView {
 export interface RoleCreateRequest {
   code: string;
   name: string;
+  service?: string;
   description?: string;
   permission_codes?: Array<string>;
 }
@@ -118,6 +119,7 @@ export interface RoleView {
   id: string;
   code: string;
   name: string;
+  service?: string;
   description: string;
   permissions: Array<string>;
   created_at: string;
@@ -158,6 +160,15 @@ export interface UserPatchRequest {
   password?: string | null;
   is_active?: boolean | null;
   is_superuser?: boolean | null;
+}
+
+export interface UserPermissionsReplaceRequest {
+  permission_codes: Array<string>;
+}
+
+export interface UserPermissionsView {
+  user_id: string;
+  permission_codes: Array<string>;
 }
 
 export interface UserRolesReplaceRequest {

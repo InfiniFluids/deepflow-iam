@@ -169,6 +169,7 @@ class RoleCreateRequest(BaseModel):
 
     code: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=128)
+    service: str = Field(default="global", min_length=1, max_length=64)
     description: str = Field(default="", max_length=512)
     permission_codes: list[str] = Field(default_factory=list)
 
@@ -185,9 +186,23 @@ class RoleView(BaseModel):
     id: UUID
     code: str
     name: str
+    service: str = "global"
     description: str
     permissions: list[str]
     created_at: datetime
+
+
+class UserPermissionsReplaceRequest(BaseModel):
+    """Replace direct permission codes assigned to a user."""
+
+    permission_codes: list[str]
+
+
+class UserPermissionsView(BaseModel):
+    """Direct per-user functional permission codes (additive to roles)."""
+
+    user_id: UUID
+    permission_codes: list[str]
 
 
 class ResourceCatalogView(BaseModel):

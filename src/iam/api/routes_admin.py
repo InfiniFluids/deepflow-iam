@@ -21,6 +21,8 @@ from iam.api.schemas import (
     UserCreateRequest,
     UserGrantsReplaceRequest,
     UserPatchRequest,
+    UserPermissionsReplaceRequest,
+    UserPermissionsView,
     UserRolesReplaceRequest,
     UserView,
 )
@@ -33,6 +35,7 @@ from iam.models import (
     ResourceCatalogRecord,
     RolePermissionRecord,
     RoleRecord,
+    UserPermissionRecord,
     UserRecord,
     UserResourceGrantRecord,
     UserRoleRecord,
@@ -55,6 +58,7 @@ async def _load_role_view(session: SessionDep, role: RoleRecord) -> RoleView:
         id=role.id,
         code=role.code,
         name=role.name,
+        service=role.service,
         description=role.description,
         permissions=[p.code for p in perm_rows],
         created_at=role.created_at,
@@ -349,18 +353,90 @@ async def replace_user_grants_endpoint(
     )
 
 
+@router.get("/users/{user_id}/permissions", response_model=UserPermissionsView)
+async def list_user_direct_permissions_endpoint(
+    user_id: UUID,
+    _admin: AdminUserDep,
+    session: SessionDep,
+) -> UserPermissionsView:
+    user = await session.get(UserRecord, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    rows = (
+        await session.scalars(
+            select(PermissionRecord)
+            .join(
+                UserPermissionRecord,
+                UserPermissionRecord.permission_id == PermissionRecord.id,
+            )
+            .where(UserPermissionRecord.user_id == user_id)
+            .order_by(PermissionRecord.code.asc())
+        )
+    ).all()
+    return UserPermissionsView(user_id=user_id, permission_codes=[p.code for p in rows])
+
+
+@router.put("/users/{user_id}/permissions", response_model=UserPermissionsView)
+async def replace_user_direct_permissions_endpoint(
+    user_id: UUID,
+    payload: UserPermissionsReplaceRequest,
+    admin: AdminUserDep,
+    session: SessionDep,
+) -> UserPermissionsView:
+    user = await session.get(UserRecord, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    unique_codes = sorted({c.strip() for c in payload.permission_codes if c.strip()})
+    perms = (
+        (
+            await session.scalars(
+                select(PermissionRecord).where(PermissionRecord.code.in_(unique_codes))
+            )
+        ).all()
+        if unique_codes
+        else []
+    )
+    missing = sorted(set(unique_codes) - {p.code for p in perms})
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Unknown permission codes: {', '.join(missing)}",
+        )
+    await session.execute(
+        delete(UserPermissionRecord).where(UserPermissionRecord.user_id == user_id)
+    )
+    for perm in perms:
+        session.add(UserPermissionRecord(user_id=user_id, permission_id=perm.id))
+    add_audit_log(
+        session,
+        actor_user_id=admin.id,
+        actor_username=admin.username,
+        action="user.permissions.replace",
+        target_type="user",
+        target_id=str(user_id),
+        detail={"permission_codes": unique_codes},
+    )
+    await session.commit()
+    return UserPermissionsView(user_id=user_id, permission_codes=unique_codes)
+
+
 @router.get("/permissions", response_model=PaginatedResponse[PermissionView])
 async def list_permissions_endpoint(
     _admin: AdminUserDep,
     session: SessionDep,
+    service: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=50, ge=1, le=200),
 ) -> PaginatedResponse[PermissionView]:
-    total = await session.scalar(select(func.count()).select_from(PermissionRecord)) or 0
+    stmt = select(PermissionRecord)
+    count_stmt = select(func.count()).select_from(PermissionRecord)
+    if service:
+        stmt = stmt.where(PermissionRecord.service == service)
+        count_stmt = count_stmt.where(PermissionRecord.service == service)
+    total = await session.scalar(count_stmt) or 0
     rows = (
         await session.scalars(
-            select(PermissionRecord)
-            .order_by(PermissionRecord.code.asc())
+            stmt.order_by(PermissionRecord.code.asc())
             .offset((page - 1) * size)
             .limit(size)
         )
@@ -426,14 +502,19 @@ async def create_permission_endpoint(
 async def list_roles_endpoint(
     _admin: AdminUserDep,
     session: SessionDep,
+    service: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=100),
 ) -> PaginatedResponse[RoleView]:
-    total = await session.scalar(select(func.count()).select_from(RoleRecord)) or 0
+    stmt = select(RoleRecord)
+    count_stmt = select(func.count()).select_from(RoleRecord)
+    if service:
+        stmt = stmt.where(RoleRecord.service == service)
+        count_stmt = count_stmt.where(RoleRecord.service == service)
+    total = await session.scalar(count_stmt) or 0
     rows = (
         await session.scalars(
-            select(RoleRecord)
-            .order_by(RoleRecord.code.asc())
+            stmt.order_by(RoleRecord.code.asc())
             .offset((page - 1) * size)
             .limit(size)
         )
@@ -464,6 +545,7 @@ async def create_role_endpoint(
     role = RoleRecord(
         code=payload.code,
         name=payload.name,
+        service=payload.service,
         description=payload.description,
         created_at=utc_now(),
     )

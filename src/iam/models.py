@@ -40,6 +40,7 @@ class RoleRecord(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     code: str = Field(max_length=64, unique=True, index=True)
     name: str = Field(max_length=128)
+    service: str = Field(default="global", max_length=64, index=True)
     description: str = Field(default="", max_length=512)
     created_at: datetime = Field(
         default_factory=utc_now,
@@ -91,6 +92,25 @@ class UserRoleRecord(SQLModel, table=True):
     role_id: UUID = Field(
         sa_column=Column(
             ForeignKey("roles.id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+
+
+class UserPermissionRecord(SQLModel, table=True):
+    """Direct per-user functional permission grant (additive to role permissions)."""
+
+    __tablename__ = "user_permissions"
+
+    user_id: UUID = Field(
+        sa_column=Column(
+            ForeignKey("users.id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    permission_id: UUID = Field(
+        sa_column=Column(
+            ForeignKey("permissions.id", ondelete="CASCADE"),
             primary_key=True,
         )
     )

@@ -16,6 +16,7 @@ from iam.models import (
     PermissionRecord,
     RolePermissionRecord,
     RoleRecord,
+    UserPermissionRecord,
     UserRecord,
     UserResourceGrantRecord,
     UserRoleRecord,
@@ -49,7 +50,7 @@ async def resolve_user_context(
         perm_codes = [p.code for p in perm_rows]
     elif role_rows:
         role_ids = [r.id for r in role_rows]
-        perm_rows = (
+        role_perm_rows = (
             await session.scalars(
                 select(PermissionRecord)
                 .join(
@@ -57,12 +58,31 @@ async def resolve_user_context(
                     RolePermissionRecord.permission_id == PermissionRecord.id,
                 )
                 .where(RolePermissionRecord.role_id.in_(role_ids))
-                .order_by(PermissionRecord.code.asc())
             )
         ).all()
-        perm_codes = sorted({p.code for p in perm_rows})
+        direct_perm_rows = (
+            await session.scalars(
+                select(PermissionRecord)
+                .join(
+                    UserPermissionRecord,
+                    UserPermissionRecord.permission_id == PermissionRecord.id,
+                )
+                .where(UserPermissionRecord.user_id == user.id)
+            )
+        ).all()
+        perm_codes = sorted({p.code for p in (*role_perm_rows, *direct_perm_rows)})
     else:
-        perm_codes = []
+        direct_perm_rows = (
+            await session.scalars(
+                select(PermissionRecord)
+                .join(
+                    UserPermissionRecord,
+                    UserPermissionRecord.permission_id == PermissionRecord.id,
+                )
+                .where(UserPermissionRecord.user_id == user.id)
+            )
+        ).all()
+        perm_codes = sorted({p.code for p in direct_perm_rows})
 
     grant_rows = (
         await session.scalars(
