@@ -114,6 +114,10 @@ async def create_user_endpoint(
         username=payload.username,
         email=payload.email,
         full_name=payload.full_name,
+        organization=payload.organization,
+        job_title=payload.job_title,
+        phone=payload.phone,
+        notes=payload.notes,
         password_hash=hash_password(payload.password),
         is_active=payload.is_active,
         is_superuser=payload.is_superuser,
@@ -168,6 +172,14 @@ async def patch_user_endpoint(
         user.email = payload.email
     if payload.full_name is not None:
         user.full_name = payload.full_name
+    if payload.organization is not None:
+        user.organization = payload.organization
+    if payload.job_title is not None:
+        user.job_title = payload.job_title
+    if payload.phone is not None:
+        user.phone = payload.phone
+    if payload.notes is not None:
+        user.notes = payload.notes
     if payload.password is not None:
         user.password_hash = hash_password(payload.password)
     if payload.is_active is not None:

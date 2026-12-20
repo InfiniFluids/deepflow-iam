@@ -145,6 +145,10 @@ export interface UserCreateRequest {
   password: string;
   email?: string | null;
   full_name?: string;
+  organization?: string | null;
+  job_title?: string | null;
+  phone?: string | null;
+  notes?: string | null;
   is_active?: boolean;
   is_superuser?: boolean;
   role_codes?: Array<string>;
@@ -157,6 +161,10 @@ export interface UserGrantsReplaceRequest {
 export interface UserPatchRequest {
   email?: string | null;
   full_name?: string | null;
+  organization?: string | null;
+  job_title?: string | null;
+  phone?: string | null;
+  notes?: string | null;
   password?: string | null;
   is_active?: boolean | null;
   is_superuser?: boolean | null;
@@ -180,6 +188,10 @@ export interface UserView {
   username: string;
   email: string | null;
   full_name: string;
+  organization?: string | null;
+  job_title?: string | null;
+  phone?: string | null;
+  notes?: string | null;
   is_active: boolean;
   is_superuser: boolean;
   roles: Array<string>;

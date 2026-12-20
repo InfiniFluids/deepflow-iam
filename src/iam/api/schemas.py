@@ -58,6 +58,10 @@ class UserView(BaseModel):
     username: str
     email: str | None
     full_name: str
+    organization: str | None = None
+    job_title: str | None = None
+    phone: str | None = None
+    notes: str | None = None
     is_active: bool
     is_superuser: bool
     roles: list[str]
@@ -111,6 +115,10 @@ class UserCreateRequest(BaseModel):
     password: str = Field(min_length=6, max_length=256)
     email: str | None = Field(default=None, max_length=255)
     full_name: str = Field(default="", max_length=255)
+    organization: str | None = Field(default=None, max_length=255)
+    job_title: str | None = Field(default=None, max_length=128)
+    phone: str | None = Field(default=None, max_length=64)
+    notes: str | None = Field(default=None)
     is_active: bool = True
     is_superuser: bool = False
     role_codes: list[str] = Field(default_factory=list)
@@ -121,6 +129,10 @@ class UserPatchRequest(BaseModel):
 
     email: str | None = Field(default=None, max_length=255)
     full_name: str | None = Field(default=None, max_length=255)
+    organization: str | None = Field(default=None, max_length=255)
+    job_title: str | None = Field(default=None, max_length=128)
+    phone: str | None = Field(default=None, max_length=64)
+    notes: str | None = Field(default=None)
     password: str | None = Field(default=None, min_length=6, max_length=256)
     is_active: bool | None = None
     is_superuser: bool | None = None

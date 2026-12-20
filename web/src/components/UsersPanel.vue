@@ -51,9 +51,26 @@ const createForm = reactive({
   username: "",
   full_name: "",
   email: "",
+  organization: "",
+  job_title: "",
+  phone: "",
+  notes: "",
   password: "",
   is_superuser: false,
   role_codes: [] as string[],
+});
+
+const showEditModal = ref(false);
+const savingEdit = ref(false);
+const editForm = reactive({
+  full_name: "",
+  email: "",
+  organization: "",
+  job_title: "",
+  phone: "",
+  notes: "",
+  new_password: "",
+  is_superuser: false,
 });
 
 const showRolesModal = ref(false);
@@ -121,6 +138,10 @@ function openCreateUser(): void {
   createForm.username = "";
   createForm.full_name = "";
   createForm.email = "";
+  createForm.organization = "";
+  createForm.job_title = "";
+  createForm.phone = "";
+  createForm.notes = "";
   createForm.password = "";
   createForm.is_superuser = false;
   createForm.role_codes = [];
@@ -134,6 +155,10 @@ async function handleCreateUser(): Promise<void> {
       username: createForm.username.trim(),
       full_name: createForm.full_name.trim(),
       email: createForm.email.trim() || null,
+      organization: createForm.organization.trim() || null,
+      job_title: createForm.job_title.trim() || null,
+      phone: createForm.phone.trim() || null,
+      notes: createForm.notes.trim() || null,
       password: createForm.password,
       is_superuser: createForm.is_superuser,
       role_codes: createForm.role_codes,
@@ -145,6 +170,47 @@ async function handleCreateUser(): Promise<void> {
     message.error(err instanceof Error ? err.message : "Could not create user.");
   } finally {
     creating.value = false;
+  }
+}
+
+function openEditModal(row: UserView): void {
+  targetUser.value = row;
+  editForm.full_name = row.full_name || "";
+  editForm.email = row.email || "";
+  editForm.organization = row.organization || "";
+  editForm.job_title = row.job_title || "";
+  editForm.phone = row.phone || "";
+  editForm.notes = row.notes || "";
+  editForm.new_password = "";
+  editForm.is_superuser = row.is_superuser;
+  showEditModal.value = true;
+}
+
+async function handleSaveEdit(): Promise<void> {
+  if (!targetUser.value) return;
+  if (editForm.new_password && editForm.new_password.length < 6) {
+    message.warning("New password must be at least 6 characters.");
+    return;
+  }
+  savingEdit.value = true;
+  try {
+    await patchUser(targetUser.value.id, {
+      full_name: editForm.full_name.trim(),
+      email: editForm.email.trim() || null,
+      organization: editForm.organization.trim() || null,
+      job_title: editForm.job_title.trim() || null,
+      phone: editForm.phone.trim() || null,
+      notes: editForm.notes.trim() || null,
+      password: editForm.new_password || null,
+      is_superuser: editForm.is_superuser,
+    });
+    showEditModal.value = false;
+    message.success(`Updated user ${targetUser.value.username}.`);
+    await loadAll();
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : "Could not update user.");
+  } finally {
+    savingEdit.value = false;
   }
 }
 
@@ -240,7 +306,23 @@ const columns: DataTableColumns<UserView> = [
     width: 140,
     render: (r) => h("span", { style: "font-family: monospace" }, r.username),
   },
-  { title: "Full Name", key: "full_name" },
+  {
+    title: "Profile",
+    key: "full_name",
+    render: (r) =>
+      h("div", { style: "line-height: 1.35" }, [
+        h("div", { style: "font-weight: 600" }, r.full_name || r.username),
+        ...(r.email || r.organization || r.phone
+          ? [
+              h(
+                "div",
+                { style: "font-size: 12px; opacity: 0.72" },
+                [r.email, r.organization, r.phone].filter(Boolean).join(" · "),
+              ),
+            ]
+          : []),
+      ]),
+  },
   {
     title: "Roles",
     key: "roles",
@@ -265,9 +347,10 @@ const columns: DataTableColumns<UserView> = [
   {
     title: "Actions",
     key: "actions",
-    width: 180,
+    width: 240,
     render: (r) =>
       h(NSpace, { size: 6 }, () => [
+        h(NButton, { size: "small", secondary: true, onClick: () => openEditModal(r) }, () => "Edit"),
         h(NButton, { size: "small", secondary: true, onClick: () => openRolesModal(r) }, () => "Roles"),
         h(NButton, { size: "small", secondary: true, onClick: () => openGrantsModal(r) }, () => "Grants"),
       ]),
@@ -313,6 +396,18 @@ onMounted(() => {
         <NFormItem label="Email">
           <NInput v-model:value="createForm.email" placeholder="user@example.com" />
         </NFormItem>
+        <NFormItem label="Organization">
+          <NInput v-model:value="createForm.organization" placeholder="Department / Unit" />
+        </NFormItem>
+        <NFormItem label="Job Title">
+          <NInput v-model:value="createForm.job_title" placeholder="Operator / Engineer" />
+        </NFormItem>
+        <NFormItem label="Phone">
+          <NInput v-model:value="createForm.phone" placeholder="+84 ..." />
+        </NFormItem>
+        <NFormItem label="Notes">
+          <NInput v-model:value="createForm.notes" type="textarea" :autosize="{ minRows: 2, maxRows: 4 }" />
+        </NFormItem>
         <NFormItem label="Password (min 6 characters)">
           <NInput v-model:value="createForm.password" type="password" show-password-on="click" />
         </NFormItem>
@@ -325,6 +420,49 @@ onMounted(() => {
         <NSpace justify="end">
           <NButton @click="showCreateModal = false">Cancel</NButton>
           <NButton type="primary" :loading="creating" @click="handleCreateUser">Create</NButton>
+        </NSpace>
+      </NForm>
+    </NModal>
+
+    <NModal
+      v-model:show="showEditModal"
+      preset="card"
+      :title="`Edit User: ${targetUser?.username || ''}`"
+      style="max-width: 500px"
+    >
+      <NForm label-placement="top">
+        <NFormItem label="Full Name">
+          <NInput v-model:value="editForm.full_name" placeholder="Nguyen Van A" />
+        </NFormItem>
+        <NFormItem label="Email">
+          <NInput v-model:value="editForm.email" placeholder="user@example.com" />
+        </NFormItem>
+        <NFormItem label="Organization">
+          <NInput v-model:value="editForm.organization" placeholder="Department / Unit" />
+        </NFormItem>
+        <NFormItem label="Job Title">
+          <NInput v-model:value="editForm.job_title" placeholder="Operator / Engineer" />
+        </NFormItem>
+        <NFormItem label="Phone">
+          <NInput v-model:value="editForm.phone" placeholder="+84 ..." />
+        </NFormItem>
+        <NFormItem label="Notes">
+          <NInput v-model:value="editForm.notes" type="textarea" :autosize="{ minRows: 2, maxRows: 4 }" />
+        </NFormItem>
+        <NFormItem label="Reset Password (leave blank to keep current)">
+          <NInput
+            v-model:value="editForm.new_password"
+            type="password"
+            show-password-on="click"
+            placeholder="Min 6 characters"
+          />
+        </NFormItem>
+        <NFormItem label="Administrator">
+          <NSwitch v-model:value="editForm.is_superuser" />
+        </NFormItem>
+        <NSpace justify="end">
+          <NButton @click="showEditModal = false">Cancel</NButton>
+          <NButton type="primary" :loading="savingEdit" @click="handleSaveEdit">Save</NButton>
         </NSpace>
       </NForm>
     </NModal>
