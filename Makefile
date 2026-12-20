@@ -4,7 +4,7 @@ export
 IAM_API_PORT ?= 8301
 IAM_WEB_PORT ?= 8300
 
-.PHONY: help migrate gen-types check-ssot check check-all run-api run-web
+.PHONY: help dev migrate gen-types check-ssot check check-all run-api run-web
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -27,6 +27,12 @@ check-all: check-ssot ## Run SSOT checks, lint, live integration tests, and web 
 	uv run ruff check src tests alembic scripts
 	IAM_RUN_INTEGRATION=1 uv run pytest -v
 	cd web && bun run build
+
+dev: ## Start IAM API and Admin Web UI dev servers together
+	@trap 'kill 0' EXIT INT TERM; \
+	uv run uvicorn iam.api.app:app --host 0.0.0.0 --port $(IAM_API_PORT) --reload & \
+	(cd web && IAM_API_PORT=$(IAM_API_PORT) IAM_WEB_PORT=$(IAM_WEB_PORT) bun run dev) & \
+	wait
 
 run-api: ## Start IAM API server
 	uv run uvicorn iam.api.app:app --host 0.0.0.0 --port $(IAM_API_PORT) --reload
