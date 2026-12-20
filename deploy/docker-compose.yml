@@ -16,6 +16,9 @@ services:
       dockerfile: deploy/Dockerfile.api
     restart: unless-stopped
     env_file: ../.env
+    depends_on:
+      iam-migrate:
+        condition: service_completed_successfully
     ports:
       - "${IAM_API_PORT:-8301}:${IAM_API_PORT:-8301}"
     healthcheck:
