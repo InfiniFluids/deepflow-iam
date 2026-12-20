@@ -4,6 +4,8 @@ All notable changes to `deepflow-iam` are documented in this file.
 
 ## [Unreleased]
 
+- Integrated `@deepflow/blueprint` (`0.3.0` vendored tarball in `web/vendor/deepflow-blueprint-0.3.0.tgz`): loaded `@deepflow/blueprint/components.css` in `web/src/main.ts`, replaced `NConfigProvider` theme overrides in `web/src/App.vue` with `<BpProvider>` synced to `data-theme`, and updated `deploy/Dockerfile.web` to copy `web/vendor` before `bun install`.
+
 - Added `service` filter dropdown, `Service` tag column, and `Service / App` field to `RolesPanel.vue`, plus **Direct Permissions** (`Perms`) modal on `UsersPanel.vue` backed by `GET`/`PUT /api/v1/users/{user_id}/permissions`.
 - Added nullable user profile fields (`organization`, `job_title`, `phone`, `notes`) via migration `0004_user_profile_fields` and added an **Edit User & Reset Password** modal plus profile summary column in `UsersPanel.vue` (100% backward compatible).
 - Added backward-compatible `Role.service` scope column (default `"global"`), optional `?service=` filters on `GET /api/v1/roles` and `GET /api/v1/permissions`, and additive `user_permissions` direct per-user permission grants (`GET`/`PUT /api/v1/users/{user_id}/permissions`, unioned in `resolve_user_context` without changing `/api/v1/auth/me` or `/api/v1/auth/authorize`). Migration: `0003_role_service_user_perms`.

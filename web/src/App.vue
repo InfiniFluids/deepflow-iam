@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { BpProvider } from "@deepflow/blueprint/vue";
 import {
-  darkTheme,
   NButton,
   NCard,
-  NConfigProvider,
   NForm,
   NFormItem,
   NInput,
@@ -34,7 +33,6 @@ import AuditLogsPanel from "./components/AuditLogsPanel.vue";
 import CatalogPanel from "./components/CatalogPanel.vue";
 import RolesPanel from "./components/RolesPanel.vue";
 import UsersPanel from "./components/UsersPanel.vue";
-import { darkThemeOverrides, lightThemeOverrides } from "./styles/theme";
 
 type SectionKey = "users" | "roles" | "catalog" | "audit";
 
@@ -48,6 +46,13 @@ const sections: Array<{ key: SectionKey; label: string; subtitle: string }> = [
 const menuOptions: MenuOption[] = sections.map((s) => ({ label: s.label, key: s.key }));
 
 const isDark = ref(false);
+watch(
+  isDark,
+  (dark) => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  },
+  { immediate: true },
+);
 const activeKey = ref<SectionKey>("users");
 const activeSection = computed(() => sections.find((s) => s.key === activeKey.value) ?? sections[0]);
 
@@ -125,10 +130,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <NConfigProvider
-    :theme="isDark ? darkTheme : null"
-    :theme-overrides="isDark ? darkThemeOverrides : lightThemeOverrides"
-  >
+  <BpProvider>
     <NMessageProvider>
       <div
         v-if="!currentUser"
@@ -211,5 +213,5 @@ onMounted(() => {
         </NForm>
       </NModal>
     </NMessageProvider>
-  </NConfigProvider>
+  </BpProvider>
 </template>

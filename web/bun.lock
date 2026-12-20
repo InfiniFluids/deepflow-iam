@@ -5,6 +5,7 @@
     "": {
       "name": "deepflow-iam-web",
       "dependencies": {
+        "@deepflow/blueprint": "./vendor/deepflow-blueprint-0.3.0.tgz",
         "naive-ui": "^2.41.0",
         "vue": "^3.5.13",
       },
@@ -28,6 +29,8 @@
     "@css-render/plugin-bem": ["@css-render/plugin-bem@0.15.14", "", { "peerDependencies": { "css-render": "~0.15.14" } }, "sha512-QK513CJ7yEQxm/P3EwsI+d+ha8kSOcjGvD6SevM41neEMxdULE+18iuQK6tEChAWMOQNQPLG/Rw3Khb69r5neg=="],
 
     "@css-render/vue3-ssr": ["@css-render/vue3-ssr@0.15.14", "", { "peerDependencies": { "vue": "^3.0.11" } }, "sha512-//8027GSbxE9n3QlD73xFY6z4ZbHbvrOVB7AO6hsmrEzGbg+h2A09HboUyDgu+xsmj7JnvJD39Irt+2D0+iV8g=="],
+
+    "@deepflow/blueprint": ["@deepflow/blueprint@./vendor/deepflow-blueprint-0.3.0.tgz", { "peerDependencies": { "naive-ui": "^2", "vue": "^3" }, "optionalPeers": ["naive-ui", "vue"] }, "sha512-1Te1WvjHiz2YNGK4iUW7PNFYn6QxsnZLLEPQrMYXvHYgOBoz+Argy1SfUwN47v3Uhrp95fCd4BBZhP66lgPBjA=="],
 
     "@emotion/hash": ["@emotion/hash@0.8.0", "", {}, "sha512-kBJtf7PH6aWwZ6fka3zQ0p6SBYzx4fl1LoZXE2RrnYST9Xljm7WfKJrU4g/Xr3Beg72MLrp1AWNUmuYJTL7Cow=="],
 
