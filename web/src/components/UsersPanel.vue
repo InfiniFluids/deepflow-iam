@@ -20,12 +20,16 @@ import {
 import {
   createUser,
   fetchCatalogResources,
+  fetchPermissions,
   fetchRoles,
   fetchUserGrants,
+  fetchUserPermissions,
   fetchUsers,
   patchUser,
   replaceUserGrants,
+  replaceUserPermissions,
   replaceUserRoles,
+  type PermissionView,
   type ResourceCatalogView,
   type ResourceGrantInput,
   type RoleView,
@@ -37,6 +41,7 @@ const message = useMessage();
 const loading = ref(false);
 const users = ref<UserView[]>([]);
 const roles = ref<RoleView[]>([]);
+const allPermissions = ref<PermissionView[]>([]);
 const catalog = ref<ResourceCatalogView[]>([]);
 
 const pagination = reactive({
@@ -77,6 +82,10 @@ const showRolesModal = ref(false);
 const savingRoles = ref(false);
 const targetUser = ref<UserView | null>(null);
 const selectedRoleCodes = ref<string[]>([]);
+
+const showDirectPermsModal = ref(false);
+const savingDirectPerms = ref(false);
+const selectedDirectPermCodes = ref<string[]>([]);
 
 const showGrantsModal = ref(false);
 const savingGrants = ref(false);
@@ -244,6 +253,40 @@ async function handleSaveRoles(): Promise<void> {
   }
 }
 
+const directPermOptions = computed(() =>
+  allPermissions.value.map((p) => ({ label: `${p.code} (${p.service})`, value: p.code })),
+);
+
+async function openDirectPermsModal(row: UserView): Promise<void> {
+  targetUser.value = row;
+  selectedDirectPermCodes.value = [];
+  showDirectPermsModal.value = true;
+  try {
+    const [pList, cur] = await Promise.all([
+      allPermissions.value.length ? Promise.resolve({ data: allPermissions.value }) : fetchPermissions(1, 200),
+      fetchUserPermissions(row.id),
+    ]);
+    allPermissions.value = pList.data;
+    selectedDirectPermCodes.value = [...cur.permission_codes];
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : "Could not load direct permissions.");
+  }
+}
+
+async function handleSaveDirectPerms(): Promise<void> {
+  if (!targetUser.value) return;
+  savingDirectPerms.value = true;
+  try {
+    await replaceUserPermissions(targetUser.value.id, selectedDirectPermCodes.value);
+    showDirectPermsModal.value = false;
+    message.success(`Saved direct permissions for ${targetUser.value.username}.`);
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : "Could not save direct permissions.");
+  } finally {
+    savingDirectPerms.value = false;
+  }
+}
+
 async function openGrantsModal(row: UserView): Promise<void> {
   targetUser.value = row;
   newGrant.resource_id = catalog.value[0]?.resource_id ?? "*";
@@ -347,11 +390,16 @@ const columns: DataTableColumns<UserView> = [
   {
     title: "Actions",
     key: "actions",
-    width: 240,
+    width: 300,
     render: (r) =>
       h(NSpace, { size: 6 }, () => [
         h(NButton, { size: "small", secondary: true, onClick: () => openEditModal(r) }, () => "Edit"),
         h(NButton, { size: "small", secondary: true, onClick: () => openRolesModal(r) }, () => "Roles"),
+        h(
+          NButton,
+          { size: "small", secondary: true, onClick: () => openDirectPermsModal(r) },
+          () => "Perms",
+        ),
         h(NButton, { size: "small", secondary: true, onClick: () => openGrantsModal(r) }, () => "Grants"),
       ]),
   },
@@ -484,6 +532,31 @@ onMounted(() => {
         <NSpace justify="end">
           <NButton @click="showRolesModal = false">Cancel</NButton>
           <NButton type="primary" :loading="savingRoles" @click="handleSaveRoles">Save Roles</NButton>
+        </NSpace>
+      </NSpace>
+    </NModal>
+
+    <NModal
+      v-model:show="showDirectPermsModal"
+      preset="card"
+      :title="`Direct Permissions: ${targetUser?.username || ''}`"
+      style="max-width: 520px"
+    >
+      <NSpace vertical :size="16">
+        <div style="max-height: 360px; overflow-y: auto">
+          <NCheckboxGroup v-model:value="selectedDirectPermCodes">
+            <NSpace vertical :size="8">
+              <NCheckbox v-for="opt in directPermOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </NCheckbox>
+            </NSpace>
+          </NCheckboxGroup>
+        </div>
+        <NSpace justify="end">
+          <NButton @click="showDirectPermsModal = false">Cancel</NButton>
+          <NButton type="primary" :loading="savingDirectPerms" @click="handleSaveDirectPerms">
+            Save Permissions
+          </NButton>
         </NSpace>
       </NSpace>
     </NModal>

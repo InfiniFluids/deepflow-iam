@@ -15,6 +15,7 @@ import type {
   TokenResponse,
   UserCreateRequest,
   UserPatchRequest,
+  UserPermissionsView,
   UserView,
 } from "./generated";
 
@@ -35,6 +36,7 @@ export type {
   TokenResponse,
   UserCreateRequest,
   UserPatchRequest,
+  UserPermissionsView,
   UserView,
 };
 
@@ -160,8 +162,28 @@ export function replaceUserGrants(
   });
 }
 
-export function fetchRoles(page = 1, size = 50): Promise<PaginatedResponse<RoleView>> {
-  return requestJson(`/api/v1/roles?page=${page}&size=${size}`);
+export function fetchUserPermissions(userId: string): Promise<UserPermissionsView> {
+  return requestJson(`/api/v1/users/${encodeURIComponent(userId)}/permissions`);
+}
+
+export function replaceUserPermissions(
+  userId: string,
+  permissionCodes: string[],
+): Promise<UserPermissionsView> {
+  return requestJson(`/api/v1/users/${encodeURIComponent(userId)}/permissions`, {
+    method: "PUT",
+    body: JSON.stringify({ permission_codes: permissionCodes }),
+  });
+}
+
+export function fetchRoles(
+  page = 1,
+  size = 50,
+  service?: string,
+): Promise<PaginatedResponse<RoleView>> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (service) params.set("service", service);
+  return requestJson(`/api/v1/roles?${params.toString()}`);
 }
 
 export function createRole(input: RoleCreateRequest): Promise<RoleView> {
@@ -184,8 +206,11 @@ export function replaceRolePermissions(
 export function fetchPermissions(
   page = 1,
   size = 100,
+  service?: string,
 ): Promise<PaginatedResponse<PermissionView>> {
-  return requestJson(`/api/v1/permissions?page=${page}&size=${size}`);
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (service) params.set("service", service);
+  return requestJson(`/api/v1/permissions?${params.toString()}`);
 }
 
 export function createPermission(input: PermissionCreateRequest): Promise<PermissionView> {

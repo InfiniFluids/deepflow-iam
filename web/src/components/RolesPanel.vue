@@ -32,12 +32,14 @@ const message = useMessage();
 const loading = ref(false);
 const roles = ref<RoleView[]>([]);
 const permissions = ref<PermissionView[]>([]);
+const serviceFilter = ref<string | null>(null);
 
 const showRoleModal = ref(false);
 const creatingRole = ref(false);
 const roleForm = reactive({
   code: "",
   name: "",
+  service: "global",
   description: "",
   permission_codes: [] as string[],
 });
@@ -59,6 +61,31 @@ const permissionOptions = computed(() =>
   permissions.value.map((p) => ({ label: `${p.code} (${p.service})`, value: p.code })),
 );
 
+const serviceOptions = computed(() => {
+  const set = new Set<string>(["global"]);
+  for (const r of roles.value) {
+    if (r.service) set.add(r.service);
+  }
+  for (const p of permissions.value) {
+    if (p.service) set.add(p.service);
+  }
+  return Array.from(set)
+    .sort()
+    .map((s) => ({ label: s, value: s }));
+});
+
+const filteredRoles = computed(() =>
+  serviceFilter.value
+    ? roles.value.filter((r) => (r.service || "global") === serviceFilter.value)
+    : roles.value,
+);
+
+const filteredPermissions = computed(() =>
+  serviceFilter.value
+    ? permissions.value.filter((p) => p.service === serviceFilter.value)
+    : permissions.value,
+);
+
 async function loadAll(): Promise<void> {
   loading.value = true;
   try {
@@ -78,12 +105,14 @@ async function handleCreateRole(): Promise<void> {
     await createRole({
       code: roleForm.code.trim(),
       name: roleForm.name.trim(),
+      service: roleForm.service.trim() || "global",
       description: roleForm.description.trim(),
       permission_codes: roleForm.permission_codes,
     });
     showRoleModal.value = false;
     roleForm.code = "";
     roleForm.name = "";
+    roleForm.service = "global";
     roleForm.description = "";
     roleForm.permission_codes = [];
     message.success("Role created.");
@@ -143,7 +172,13 @@ const roleColumns: DataTableColumns<RoleView> = [
     width: 130,
     render: (r) => h("span", { style: "font-family: monospace" }, r.code),
   },
-  { title: "Name", key: "name", width: 180 },
+  { title: "Name", key: "name", width: 170 },
+  {
+    title: "Service",
+    key: "service",
+    width: 110,
+    render: (r) => h(NTag, { size: "small" }, () => r.service || "global"),
+  },
   {
     title: "Permissions",
     key: "permissions",
@@ -193,13 +228,21 @@ onMounted(() => {
     <NTabs type="line" animated>
       <NTabPane name="roles" tab="Roles">
         <NSpace vertical :size="12">
-          <NSpace justify="end">
+          <NSpace justify="space-between" align="center">
+            <NSelect
+              v-model:value="serviceFilter"
+              clearable
+              size="small"
+              placeholder="All services"
+              :options="serviceOptions"
+              style="width: 190px"
+            />
             <NButton size="small" type="primary" @click="showRoleModal = true">Create Role</NButton>
           </NSpace>
           <NDataTable
             :loading="loading"
             :columns="roleColumns"
-            :data="roles"
+            :data="filteredRoles"
             :row-key="(r: RoleView) => r.id"
           />
         </NSpace>
@@ -207,13 +250,21 @@ onMounted(() => {
 
       <NTabPane name="permissions" tab="Permissions">
         <NSpace vertical :size="12">
-          <NSpace justify="end">
+          <NSpace justify="space-between" align="center">
+            <NSelect
+              v-model:value="serviceFilter"
+              clearable
+              size="small"
+              placeholder="All services"
+              :options="serviceOptions"
+              style="width: 190px"
+            />
             <NButton size="small" type="primary" @click="showPermModal = true">Add Permission</NButton>
           </NSpace>
           <NDataTable
             :loading="loading"
             :columns="permColumns"
-            :data="permissions"
+            :data="filteredPermissions"
             :row-key="(p: PermissionView) => p.id"
           />
         </NSpace>
@@ -227,6 +278,9 @@ onMounted(() => {
         </NFormItem>
         <NFormItem label="Name">
           <NInput v-model:value="roleForm.name" placeholder="Task Dispatcher" />
+        </NFormItem>
+        <NFormItem label="Service / App">
+          <NInput v-model:value="roleForm.service" placeholder="global / tide_control / turbine" />
         </NFormItem>
         <NFormItem label="Description">
           <NInput v-model:value="roleForm.description" />
@@ -266,13 +320,15 @@ onMounted(() => {
       style="max-width: 520px"
     >
       <NSpace vertical :size="16">
-        <NCheckboxGroup v-model:value="selectedPermCodes">
-          <NSpace vertical :size="8">
-            <NCheckbox v-for="opt in permissionOptions" :key="opt.value" :value="opt.value">
-              {{ opt.label }}
-            </NCheckbox>
-          </NSpace>
-        </NCheckboxGroup>
+        <div style="max-height: 360px; overflow-y: auto">
+          <NCheckboxGroup v-model:value="selectedPermCodes">
+            <NSpace vertical :size="8">
+              <NCheckbox v-for="opt in permissionOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </NCheckbox>
+            </NSpace>
+          </NCheckboxGroup>
+        </div>
         <NSpace justify="end">
           <NButton @click="showEditPermsModal = false">Cancel</NButton>
           <NButton type="primary" :loading="savingPerms" @click="handleSaveRolePermissions">
