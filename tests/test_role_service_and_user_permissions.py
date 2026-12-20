@@ -15,7 +15,8 @@ def test_alembic_single_head_and_additive_schema() -> None:
     cfg = Config(str(alembic_ini))
     cfg.set_main_option("script_location", str(alembic_ini.parent / "alembic"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0003_role_service_and_user_permissions"]
+    assert script.get_heads() == ["0003_role_service_user_perms"]
+    assert all(len(r) <= 32 for r in script.get_heads())
 
     assert UserPermissionRecord.__tablename__ in SQLModel.metadata.tables
     role = RoleRecord(code="viewer", name="Viewer")

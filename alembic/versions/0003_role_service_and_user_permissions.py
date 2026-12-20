@@ -6,7 +6,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0003_role_service_and_user_permissions"
+revision = "0003_role_service_user_perms"
 down_revision = "0002_sessions_and_audit_logs"
 branch_labels = None
 depends_on = None

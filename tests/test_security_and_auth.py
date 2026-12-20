@@ -48,4 +48,4 @@ def test_jwt_access_and_refresh_tokens() -> None:
 
 def test_alembic_single_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert script.get_heads() == ["0003_role_service_and_user_permissions"]
+    assert script.get_heads() == ["0003_role_service_user_perms"]
