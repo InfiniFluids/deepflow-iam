@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from "vue";
 import {
+  BpBadge,
+  BpCheckbox,
+  BpDataTable,
+  BpEmptyState,
+  BpInput,
+  BpSelect,
+  BpSwitch,
+  BpTextarea,
+  BpToolbar,
+} from "@deepflow/blueprint/vue";
+import {
   NButton,
   NCard,
-  NCheckbox,
   NCheckboxGroup,
-  NDataTable,
   NForm,
   NFormItem,
-  NInput,
   NModal,
-  NSelect,
   NSpace,
-  NSwitch,
   NTag,
   useMessage,
   type DataTableColumns,
@@ -370,11 +376,11 @@ const columns: DataTableColumns<UserView> = [
     title: "Roles",
     key: "roles",
     render: (r) =>
-      h(NSpace, { size: 4 }, () => [
+      h(NSpace, { size: 4, wrap: true }, () => [
         ...(r.is_superuser
-          ? [h(NTag, { size: "small", type: "warning" }, () => "superuser")]
+          ? [h(BpBadge, { tone: "warn", symbol: "▲" }, () => "superuser")]
           : []),
-        ...r.roles.map((code) => h(NTag, { size: "small", type: "info" }, () => code)),
+        ...r.roles.map((code) => h(BpBadge, { tone: "info", symbol: "●" }, () => code)),
       ]),
   },
   {
@@ -382,7 +388,7 @@ const columns: DataTableColumns<UserView> = [
     key: "is_active",
     width: 85,
     render: (r) =>
-      h(NSwitch, {
+      h(BpSwitch, {
         value: r.is_active,
         onUpdateValue: (val: boolean) => handleToggleActive(rowOrFail(r), val),
       }),
@@ -417,12 +423,18 @@ onMounted(() => {
 <template>
   <NCard size="small">
     <NSpace vertical :size="12">
-      <NSpace justify="space-between" align="center">
+      <BpToolbar>
         <NButton size="small" secondary @click="loadAll">Refresh</NButton>
         <NButton size="small" type="primary" @click="openCreateUser">Create User</NButton>
-      </NSpace>
+      </BpToolbar>
 
-      <NDataTable
+      <BpEmptyState
+        v-if="!loading && users.length === 0"
+        title="No users found"
+        description="Create an account to assign roles, permissions, or resource grants."
+      />
+      <BpDataTable
+        v-else
         remote
         :loading="loading"
         :columns="columns"
@@ -436,34 +448,34 @@ onMounted(() => {
     <NModal v-model:show="showCreateModal" preset="card" title="Create User" style="max-width: 480px">
       <NForm label-placement="top">
         <NFormItem label="Username">
-          <NInput v-model:value="createForm.username" placeholder="operator_01" />
+          <BpInput v-model:value="createForm.username" placeholder="operator_01" />
         </NFormItem>
         <NFormItem label="Full Name">
-          <NInput v-model:value="createForm.full_name" placeholder="Nguyen Van A" />
+          <BpInput v-model:value="createForm.full_name" placeholder="Nguyen Van A" />
         </NFormItem>
         <NFormItem label="Email">
-          <NInput v-model:value="createForm.email" placeholder="user@example.com" />
+          <BpInput v-model:value="createForm.email" placeholder="user@example.com" />
         </NFormItem>
         <NFormItem label="Organization">
-          <NInput v-model:value="createForm.organization" placeholder="Department / Unit" />
+          <BpInput v-model:value="createForm.organization" placeholder="Department / Unit" />
         </NFormItem>
         <NFormItem label="Job Title">
-          <NInput v-model:value="createForm.job_title" placeholder="Operator / Engineer" />
+          <BpInput v-model:value="createForm.job_title" placeholder="Operator / Engineer" />
         </NFormItem>
         <NFormItem label="Phone">
-          <NInput v-model:value="createForm.phone" placeholder="+84 ..." />
+          <BpInput v-model:value="createForm.phone" placeholder="+84 ..." />
         </NFormItem>
         <NFormItem label="Notes">
-          <NInput v-model:value="createForm.notes" type="textarea" :autosize="{ minRows: 2, maxRows: 4 }" />
+          <BpTextarea v-model:value="createForm.notes" :rows="3" placeholder="Optional notes" />
         </NFormItem>
         <NFormItem label="Password (min 6 characters)">
-          <NInput v-model:value="createForm.password" type="password" show-password-on="click" />
+          <BpInput v-model:value="createForm.password" type="password" show-password-on="click" />
         </NFormItem>
         <NFormItem label="Roles">
-          <NSelect v-model:value="createForm.role_codes" multiple :options="roleOptions" />
+          <BpSelect v-model:value="createForm.role_codes" multiple :options="roleOptions" />
         </NFormItem>
         <NFormItem label="Administrator">
-          <NSwitch v-model:value="createForm.is_superuser" />
+          <BpSwitch v-model:value="createForm.is_superuser" />
         </NFormItem>
         <NSpace justify="end">
           <NButton @click="showCreateModal = false">Cancel</NButton>
@@ -480,25 +492,25 @@ onMounted(() => {
     >
       <NForm label-placement="top">
         <NFormItem label="Full Name">
-          <NInput v-model:value="editForm.full_name" placeholder="Nguyen Van A" />
+          <BpInput v-model:value="editForm.full_name" placeholder="Nguyen Van A" />
         </NFormItem>
         <NFormItem label="Email">
-          <NInput v-model:value="editForm.email" placeholder="user@example.com" />
+          <BpInput v-model:value="editForm.email" placeholder="user@example.com" />
         </NFormItem>
         <NFormItem label="Organization">
-          <NInput v-model:value="editForm.organization" placeholder="Department / Unit" />
+          <BpInput v-model:value="editForm.organization" placeholder="Department / Unit" />
         </NFormItem>
         <NFormItem label="Job Title">
-          <NInput v-model:value="editForm.job_title" placeholder="Operator / Engineer" />
+          <BpInput v-model:value="editForm.job_title" placeholder="Operator / Engineer" />
         </NFormItem>
         <NFormItem label="Phone">
-          <NInput v-model:value="editForm.phone" placeholder="+84 ..." />
+          <BpInput v-model:value="editForm.phone" placeholder="+84 ..." />
         </NFormItem>
         <NFormItem label="Notes">
-          <NInput v-model:value="editForm.notes" type="textarea" :autosize="{ minRows: 2, maxRows: 4 }" />
+          <BpTextarea v-model:value="editForm.notes" :rows="3" placeholder="Optional notes" />
         </NFormItem>
         <NFormItem label="Reset Password (leave blank to keep current)">
-          <NInput
+          <BpInput
             v-model:value="editForm.new_password"
             type="password"
             show-password-on="click"
@@ -506,7 +518,7 @@ onMounted(() => {
           />
         </NFormItem>
         <NFormItem label="Administrator">
-          <NSwitch v-model:value="editForm.is_superuser" />
+          <BpSwitch v-model:value="editForm.is_superuser" />
         </NFormItem>
         <NSpace justify="end">
           <NButton @click="showEditModal = false">Cancel</NButton>
@@ -524,9 +536,9 @@ onMounted(() => {
       <NSpace vertical :size="16">
         <NCheckboxGroup v-model:value="selectedRoleCodes">
           <NSpace vertical :size="8">
-            <NCheckbox v-for="opt in roleOptions" :key="opt.value" :value="opt.value">
+            <BpCheckbox v-for="opt in roleOptions" :key="opt.value" :value="opt.value">
               {{ opt.label }}
-            </NCheckbox>
+            </BpCheckbox>
           </NSpace>
         </NCheckboxGroup>
         <NSpace justify="end">
@@ -546,9 +558,9 @@ onMounted(() => {
         <div style="max-height: 360px; overflow-y: auto">
           <NCheckboxGroup v-model:value="selectedDirectPermCodes">
             <NSpace vertical :size="8">
-              <NCheckbox v-for="opt in directPermOptions" :key="opt.value" :value="opt.value">
+              <BpCheckbox v-for="opt in directPermOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
-              </NCheckbox>
+              </BpCheckbox>
             </NSpace>
           </NCheckboxGroup>
         </div>
@@ -569,7 +581,7 @@ onMounted(() => {
     >
       <NSpace vertical :size="12">
         <NSpace :size="8" align="center" wrap>
-          <NSelect
+          <BpSelect
             v-model:value="newGrant.resource_id"
             filterable
             tag
@@ -578,7 +590,7 @@ onMounted(() => {
             :options="catalogResourceOptions"
             style="width: 280px"
           />
-          <NSelect
+          <BpSelect
             v-model:value="newGrant.action"
             size="small"
             :options="actionOptions"

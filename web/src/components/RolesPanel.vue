@@ -1,20 +1,24 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from "vue";
 import {
+  BpBadge,
+  BpCheckbox,
+  BpDataTable,
+  BpEmptyState,
+  BpInput,
+  BpSelect,
+  BpToolbar,
+} from "@deepflow/blueprint/vue";
+import {
   NButton,
   NCard,
-  NCheckbox,
   NCheckboxGroup,
-  NDataTable,
   NForm,
   NFormItem,
-  NInput,
   NModal,
-  NSelect,
   NSpace,
   NTabPane,
   NTabs,
-  NTag,
   useMessage,
   type DataTableColumns,
 } from "naive-ui";
@@ -177,7 +181,7 @@ const roleColumns: DataTableColumns<RoleView> = [
     title: "Service",
     key: "service",
     width: 110,
-    render: (r) => h(NTag, { size: "small" }, () => r.service || "global"),
+    render: (r) => h(BpBadge, { tone: "neutral", symbol: "■" }, () => r.service || "global"),
   },
   {
     title: "Permissions",
@@ -186,7 +190,7 @@ const roleColumns: DataTableColumns<RoleView> = [
       h(
         NSpace,
         { size: 4, wrap: true },
-        () => r.permissions.map((code) => h(NTag, { size: "small", type: "info" }, () => code)),
+        () => r.permissions.map((code) => h(BpBadge, { tone: "info", symbol: "●" }, () => code)),
       ),
   },
   {
@@ -213,7 +217,7 @@ const permColumns: DataTableColumns<PermissionView> = [
     title: "Service",
     key: "service",
     width: 110,
-    render: (r) => h(NTag, { size: "small" }, () => r.service),
+    render: (r) => h(BpBadge, { tone: "neutral", symbol: "■" }, () => r.service),
   },
   { title: "Description", key: "description" },
 ];
@@ -228,8 +232,8 @@ onMounted(() => {
     <NTabs type="line" animated>
       <NTabPane name="roles" tab="Roles">
         <NSpace vertical :size="12">
-          <NSpace justify="space-between" align="center">
-            <NSelect
+          <BpToolbar>
+            <BpSelect
               v-model:value="serviceFilter"
               clearable
               size="small"
@@ -238,8 +242,14 @@ onMounted(() => {
               style="width: 190px"
             />
             <NButton size="small" type="primary" @click="showRoleModal = true">Create Role</NButton>
-          </NSpace>
-          <NDataTable
+          </BpToolbar>
+          <BpEmptyState
+            v-if="!loading && filteredRoles.length === 0"
+            title="No roles found"
+            description="Adjust the service filter or create a new role."
+          />
+          <BpDataTable
+            v-else
             :loading="loading"
             :columns="roleColumns"
             :data="filteredRoles"
@@ -250,8 +260,8 @@ onMounted(() => {
 
       <NTabPane name="permissions" tab="Permissions">
         <NSpace vertical :size="12">
-          <NSpace justify="space-between" align="center">
-            <NSelect
+          <BpToolbar>
+            <BpSelect
               v-model:value="serviceFilter"
               clearable
               size="small"
@@ -260,8 +270,14 @@ onMounted(() => {
               style="width: 190px"
             />
             <NButton size="small" type="primary" @click="showPermModal = true">Add Permission</NButton>
-          </NSpace>
-          <NDataTable
+          </BpToolbar>
+          <BpEmptyState
+            v-if="!loading && filteredPermissions.length === 0"
+            title="No permissions found"
+            description="Adjust the service filter or add a new permission."
+          />
+          <BpDataTable
+            v-else
             :loading="loading"
             :columns="permColumns"
             :data="filteredPermissions"
@@ -274,19 +290,19 @@ onMounted(() => {
     <NModal v-model:show="showRoleModal" preset="card" title="Create Role" style="max-width: 480px">
       <NForm label-placement="top">
         <NFormItem label="Code">
-          <NInput v-model:value="roleForm.code" placeholder="dispatcher" />
+          <BpInput v-model:value="roleForm.code" placeholder="dispatcher" />
         </NFormItem>
         <NFormItem label="Name">
-          <NInput v-model:value="roleForm.name" placeholder="Task Dispatcher" />
+          <BpInput v-model:value="roleForm.name" placeholder="Task Dispatcher" />
         </NFormItem>
         <NFormItem label="Service / App">
-          <NInput v-model:value="roleForm.service" placeholder="global / tide_control / turbine" />
+          <BpInput v-model:value="roleForm.service" placeholder="global / tide_control / turbine" />
         </NFormItem>
         <NFormItem label="Description">
-          <NInput v-model:value="roleForm.description" />
+          <BpInput v-model:value="roleForm.description" />
         </NFormItem>
         <NFormItem label="Permissions">
-          <NSelect v-model:value="roleForm.permission_codes" multiple :options="permissionOptions" />
+          <BpSelect v-model:value="roleForm.permission_codes" multiple :options="permissionOptions" />
         </NFormItem>
         <NSpace justify="end">
           <NButton @click="showRoleModal = false">Cancel</NButton>
@@ -298,13 +314,13 @@ onMounted(() => {
     <NModal v-model:show="showPermModal" preset="card" title="Add Permission" style="max-width: 460px">
       <NForm label-placement="top">
         <NFormItem label="Code">
-          <NInput v-model:value="permForm.code" placeholder="traffic:read" />
+          <BpInput v-model:value="permForm.code" placeholder="traffic:read" />
         </NFormItem>
         <NFormItem label="Service">
-          <NInput v-model:value="permForm.service" placeholder="turbine" />
+          <BpInput v-model:value="permForm.service" placeholder="turbine" />
         </NFormItem>
         <NFormItem label="Description">
-          <NInput v-model:value="permForm.description" />
+          <BpInput v-model:value="permForm.description" />
         </NFormItem>
         <NSpace justify="end">
           <NButton @click="showPermModal = false">Cancel</NButton>
@@ -323,9 +339,9 @@ onMounted(() => {
         <div style="max-height: 360px; overflow-y: auto">
           <NCheckboxGroup v-model:value="selectedPermCodes">
             <NSpace vertical :size="8">
-              <NCheckbox v-for="opt in permissionOptions" :key="opt.value" :value="opt.value">
+              <BpCheckbox v-for="opt in permissionOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
-              </NCheckbox>
+              </BpCheckbox>
             </NSpace>
           </NCheckboxGroup>
         </div>

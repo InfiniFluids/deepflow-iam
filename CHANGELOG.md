@@ -4,6 +4,7 @@ All notable changes to `deepflow-iam` are documented in this file.
 
 ## [Unreleased]
 
+- Upgraded `@deepflow/blueprint` to `0.3.1` (default accent aligned to `#111844` light / `#4f6ef7` dark with hover/pressed states), removed legacy `web/src/styles/theme.ts`, and refactored `App.vue`, `UsersPanel.vue`, `RolesPanel.vue`, `CatalogPanel.vue`, and `AuditLogsPanel.vue` to use Blueprint components (`BpAlert`, `BpBadge`, `BpCheckbox`, `BpDataTable`, `BpEmptyState`, `BpInput`, `BpSelect`, `BpSwitch`, `BpTextarea`, `BpToolbar`).
 - Integrated `@deepflow/blueprint` (`0.3.0` vendored tarball in `web/vendor/deepflow-blueprint-0.3.0.tgz`): loaded `@deepflow/blueprint/components.css` in `web/src/main.ts`, replaced `NConfigProvider` theme overrides in `web/src/App.vue` with `<BpProvider>` synced to `data-theme`, and updated `deploy/Dockerfile.web` to copy `web/vendor` before `bun install`.
 
 - Added `service` filter dropdown, `Service` tag column, and `Service / App` field to `RolesPanel.vue`, plus **Direct Permissions** (`Perms`) modal on `UsersPanel.vue` backed by `GET`/`PUT /api/v1/users/{user_id}/permissions`.

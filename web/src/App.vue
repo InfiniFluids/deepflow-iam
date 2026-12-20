@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { BpAlert, BpBadge } from "@deepflow/blueprint/vue";
 import { BpProvider } from "@deepflow/blueprint/vue";
 import {
   NButton,
@@ -15,7 +16,6 @@ import {
   NMessageProvider,
   NModal,
   NSpace,
-  NTag,
   NText,
   type MenuOption,
 } from "naive-ui";
@@ -149,9 +149,9 @@ onMounted(() => {
                 @keyup.enter="handleLogin"
               />
             </NFormItem>
-            <NText v-if="loginError" type="error" style="display: block; margin-bottom: 12px">
+            <BpAlert v-if="loginError" type="error" :bordered="false" style="margin-bottom: 12px">
               {{ loginError }}
-            </NText>
+            </BpAlert>
             <NButton type="primary" block :loading="loginLoading" @click="handleLogin">
               Sign In
             </NButton>
@@ -175,7 +175,7 @@ onMounted(() => {
               <NText depth="3" style="font-size: 12px">{{ activeSection.subtitle }}</NText>
             </div>
             <NSpace align="center" :size="10">
-              <NTag size="small" type="info">{{ currentUser.username }}</NTag>
+              <BpBadge tone="info" symbol="●">{{ currentUser.username }}</BpBadge>
               <NButton size="small" secondary @click="showPwdModal = true">Password</NButton>
               <NButton size="small" quaternary @click="isDark = !isDark">
                 {{ isDark ? "Light" : "Dark" }}
@@ -201,9 +201,9 @@ onMounted(() => {
           <NFormItem label="New Password (min 6 characters)">
             <NInput v-model:value="pwdForm.new_password" type="password" show-password-on="click" />
           </NFormItem>
-          <NText v-if="pwdError" type="error" style="display: block; margin-bottom: 12px">
+          <BpAlert v-if="pwdError" type="error" :bordered="false" style="margin-bottom: 12px">
             {{ pwdError }}
-          </NText>
+          </BpAlert>
           <NSpace justify="end">
             <NButton @click="showPwdModal = false">Cancel</NButton>
             <NButton type="primary" :loading="pwdSubmitting" @click="handleChangePassword">

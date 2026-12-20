@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from "vue";
 import {
+  BpBadge,
+  BpDataTable,
+  BpEmptyState,
+  BpInput,
+  BpToolbar,
+} from "@deepflow/blueprint/vue";
+import {
   NButton,
   NCard,
-  NDataTable,
-  NInput,
   NSpace,
-  NTag,
   useMessage,
   type DataTableColumns,
 } from "naive-ui";
@@ -65,13 +69,13 @@ const columns: DataTableColumns<ResourceCatalogView> = [
     title: "Service",
     key: "service",
     width: 110,
-    render: (r) => h(NTag, { size: "small", type: "info" }, () => r.service),
+    render: (r) => h(BpBadge, { tone: "info", symbol: "■" }, () => r.service),
   },
   {
     title: "Type",
     key: "resource_type",
     width: 120,
-    render: (r) => h(NTag, { size: "small" }, () => r.resource_type),
+    render: (r) => h(BpBadge, { tone: "neutral", symbol: "◆" }, () => r.resource_type),
   },
   {
     title: "Resource ID",
@@ -96,18 +100,18 @@ onMounted(() => {
 <template>
   <NCard size="small">
     <NSpace vertical :size="12">
-      <NSpace justify="space-between" align="center" wrap>
-        <NSpace :size="8" align="center">
-          <NInput
+      <BpToolbar>
+        <NSpace :size="8" align="center" wrap>
+          <BpInput
             v-model:value="serviceFilter"
             clearable
             size="small"
             placeholder="Filter service (e.g. turbine)"
-            style="width: 180px"
+            style="width: 190px"
             @keyup.enter="() => { pagination.page = 1; loadCatalog(); }"
             @clear="() => { pagination.page = 1; loadCatalog(); }"
           />
-          <NInput
+          <BpInput
             v-model:value="typeFilter"
             clearable
             size="small"
@@ -121,9 +125,15 @@ onMounted(() => {
         <NButton size="small" type="primary" :loading="syncing" @click="handleSyncTurbine">
           Sync from Turbine
         </NButton>
-      </NSpace>
+      </BpToolbar>
 
-      <NDataTable
+      <BpEmptyState
+        v-if="!loading && rows.length === 0"
+        title="No catalog resources"
+        description="Sync resources from deepflow-turbine or adjust your filters."
+      />
+      <BpDataTable
+        v-else
         remote
         :loading="loading"
         :columns="columns"
