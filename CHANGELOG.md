@@ -4,6 +4,7 @@ All notable changes to `deepflow-iam` are documented in this file.
 
 ## [Unreleased]
 
+- Archived `deepflow-iam` brand logos under `assets/logos/{svg,png}` and integrated theme-aware SVG marks (`web/public/logos/`) into `web/index.html` favicon, login card header, and sidebar header in `web/src/App.vue`.
 - Upgraded `@deepflow/blueprint` to `0.3.2` (bundles offline `.woff2` subsets for `Space Grotesk`, `IBM Plex Sans`, and `IBM Plex Mono` including Vietnamese, loaded automatically by `components.css`).
 - Upgraded `@deepflow/blueprint` to `0.3.1` (default accent aligned to `#111844` light / `#4f6ef7` dark with hover/pressed states), removed legacy `web/src/styles/theme.ts`, and refactored `App.vue`, `UsersPanel.vue`, `RolesPanel.vue`, `CatalogPanel.vue`, and `AuditLogsPanel.vue` to use Blueprint components (`BpAlert`, `BpBadge`, `BpCheckbox`, `BpDataTable`, `BpEmptyState`, `BpInput`, `BpSelect`, `BpSwitch`, `BpTextarea`, `BpToolbar`).
 - Integrated `@deepflow/blueprint` (`0.3.0` vendored tarball in `web/vendor/deepflow-blueprint-0.3.0.tgz`): loaded `@deepflow/blueprint/components.css` in `web/src/main.ts`, replaced `NConfigProvider` theme overrides in `web/src/App.vue` with `<BpProvider>` synced to `data-theme`, and updated `deploy/Dockerfile.web` to copy `web/vendor` before `bun install`.

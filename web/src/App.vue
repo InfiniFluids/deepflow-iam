@@ -46,6 +46,9 @@ const sections: Array<{ key: SectionKey; label: string; subtitle: string }> = [
 const menuOptions: MenuOption[] = sections.map((s) => ({ label: s.label, key: s.key }));
 
 const isDark = ref(false);
+const logoSrc = computed(() =>
+  isDark.value ? "/logos/deepflow-iam-dark.svg" : "/logos/deepflow-iam-light.svg",
+);
 watch(
   isDark,
   (dark) => {
@@ -136,7 +139,15 @@ onMounted(() => {
         v-if="!currentUser"
         style="min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px"
       >
-        <NCard title="deepflow-iam" style="max-width: 380px; width: 100%">
+        <NCard style="max-width: 380px; width: 100%">
+          <template #header>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <img :src="logoSrc" alt="deepflow-iam logo" style="width: 32px; height: 32px; flex-shrink: 0" />
+              <span style="font-family: var(--font-display); font-weight: 600; font-size: 18px">
+                deepflow-iam
+              </span>
+            </div>
+          </template>
           <NForm label-placement="top" @submit.prevent="handleLogin">
             <NFormItem label="Username">
               <NInput v-model:value="loginForm.username" placeholder="admin" />
@@ -161,7 +172,12 @@ onMounted(() => {
 
       <NLayout v-else has-sider style="height: 100dvh">
         <NLayoutSider bordered :width="230">
-          <div style="padding: 16px; font-weight: 700; font-size: 16px">deepflow-iam</div>
+          <div style="padding: 14px 16px; display: flex; align-items: center; gap: 10px">
+            <img :src="logoSrc" alt="deepflow-iam logo" style="width: 28px; height: 28px; flex-shrink: 0" />
+            <span style="font-family: var(--font-display); font-weight: 600; font-size: 16px">
+              deepflow-iam
+            </span>
+          </div>
           <NMenu v-model:value="activeKey" :options="menuOptions" />
         </NLayoutSider>
 
