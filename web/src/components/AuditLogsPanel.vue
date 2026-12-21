@@ -10,6 +10,7 @@ import {
 import {
   NButton,
   NCard,
+  NModal,
   NSpace,
   useMessage,
   type DataTableColumns,
@@ -21,12 +22,21 @@ const loading = ref(false);
 const rows = ref<AuditLogView[]>([]);
 const actionFilter = ref("");
 const actorFilter = ref("");
+const detailRow = ref<AuditLogView | null>(null);
+const showDetailModal = ref(false);
 
 const pagination = reactive({
   page: 1,
   pageSize: 20,
   itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [20, 50, 100],
 });
+
+function openDetail(row: AuditLogView): void {
+  detailRow.value = row;
+  showDetailModal.value = true;
+}
 
 async function loadLogs(): Promise<void> {
   loading.value = true;
@@ -82,8 +92,9 @@ const columns: DataTableColumns<AuditLogView> = [
   {
     title: "Detail",
     key: "detail",
-    ellipsis: { tooltip: true },
-    render: (r) => JSON.stringify(r.detail),
+    width: 110,
+    render: (r) =>
+      h(NButton, { size: "small", secondary: true, onClick: () => openDetail(r) }, () => "View JSON"),
   },
 ];
 
@@ -133,7 +144,26 @@ onMounted(() => {
         :pagination="pagination"
         :row-key="(row: AuditLogView) => row.id"
         @update:page="(p: number) => { pagination.page = p; loadLogs(); }"
+        @update:page-size="(s: number) => { pagination.pageSize = s; pagination.page = 1; loadLogs(); }"
       />
     </NSpace>
+
+    <NModal
+      v-model:show="showDetailModal"
+      preset="card"
+      :title="`Audit Detail: ${detailRow?.action || ''}`"
+      style="max-width: 640px"
+    >
+      <template v-if="detailRow">
+        <div style="margin-bottom: 10px; font-size: 13px; opacity: 0.8">
+          <strong>{{ detailRow.actor_username }}</strong> →
+          <code>{{ detailRow.target_type }}:{{ detailRow.target_id }}</code>
+          ({{ new Date(detailRow.created_at).toLocaleString() }})
+        </div>
+        <pre
+          style="font-family: var(--font-mono); font-size: 12px; padding: 12px; overflow: auto; max-height: 420px; background: var(--bg); border: 1px solid var(--line)"
+        >{{ JSON.stringify(detailRow.detail, null, 2) }}</pre>
+      </template>
+    </NModal>
   </NCard>
 </template>

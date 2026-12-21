@@ -33,10 +33,30 @@ import {
 } from "../api/client";
 
 const message = useMessage();
-const loading = ref(false);
+const loadingRoles = ref(false);
+const loadingPerms = ref(false);
 const roles = ref<RoleView[]>([]);
 const permissions = ref<PermissionView[]>([]);
+const allPermissions = ref<PermissionView[]>([]);
 const serviceFilter = ref<string | null>(null);
+const roleSearch = ref("");
+const permSearch = ref("");
+
+const rolesPagination = reactive({
+  page: 1,
+  pageSize: 20,
+  itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [20, 50, 100],
+});
+
+const permsPagination = reactive({
+  page: 1,
+  pageSize: 20,
+  itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [20, 50, 100],
+});
 
 const showRoleModal = ref(false);
 const creatingRole = ref(false);
@@ -62,7 +82,7 @@ const editingRole = ref<RoleView | null>(null);
 const selectedPermCodes = ref<string[]>([]);
 
 const permissionOptions = computed(() =>
-  permissions.value.map((p) => ({ label: `${p.code} (${p.service})`, value: p.code })),
+  allPermissions.value.map((p) => ({ label: `${p.code} (${p.service})`, value: p.code })),
 );
 
 const serviceOptions = computed(() => {
@@ -70,7 +90,7 @@ const serviceOptions = computed(() => {
   for (const r of roles.value) {
     if (r.service) set.add(r.service);
   }
-  for (const p of permissions.value) {
+  for (const p of allPermissions.value) {
     if (p.service) set.add(p.service);
   }
   return Array.from(set)
@@ -78,29 +98,55 @@ const serviceOptions = computed(() => {
     .map((s) => ({ label: s, value: s }));
 });
 
-const filteredRoles = computed(() =>
-  serviceFilter.value
-    ? roles.value.filter((r) => (r.service || "global") === serviceFilter.value)
-    : roles.value,
-);
+async function loadRoles(): Promise<void> {
+  loadingRoles.value = true;
+  try {
+    const rRes = await fetchRoles(
+      rolesPagination.page,
+      rolesPagination.pageSize,
+      serviceFilter.value || undefined,
+      roleSearch.value,
+    );
+    roles.value = rRes.data;
+    rolesPagination.itemCount = rRes.total;
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : "Could not load roles.");
+  } finally {
+    loadingRoles.value = false;
+  }
+}
 
-const filteredPermissions = computed(() =>
-  serviceFilter.value
-    ? permissions.value.filter((p) => p.service === serviceFilter.value)
-    : permissions.value,
-);
+async function loadPermissions(): Promise<void> {
+  loadingPerms.value = true;
+  try {
+    const pRes = await fetchPermissions(
+      permsPagination.page,
+      permsPagination.pageSize,
+      serviceFilter.value || undefined,
+      permSearch.value,
+    );
+    permissions.value = pRes.data;
+    permsPagination.itemCount = pRes.total;
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : "Could not load permissions.");
+  } finally {
+    loadingPerms.value = false;
+  }
+}
+
+async function loadPermissionChoices(): Promise<void> {
+  const pRes = await fetchPermissions(1, 200);
+  allPermissions.value = pRes.data;
+}
 
 async function loadAll(): Promise<void> {
-  loading.value = true;
-  try {
-    const [rRes, pRes] = await Promise.all([fetchRoles(1, 50), fetchPermissions(1, 100)]);
-    roles.value = rRes.data;
-    permissions.value = pRes.data;
-  } catch (err) {
-    message.error(err instanceof Error ? err.message : "Could not load roles and permissions.");
-  } finally {
-    loading.value = false;
-  }
+  await Promise.all([loadRoles(), loadPermissions(), loadPermissionChoices()]);
+}
+
+function applyServiceFilter(): void {
+  rolesPagination.page = 1;
+  permsPagination.page = 1;
+  void loadAll();
 }
 
 async function handleCreateRole(): Promise<void> {
@@ -233,27 +279,44 @@ onMounted(() => {
       <NTabPane name="roles" tab="Roles">
         <NSpace vertical :size="12">
           <BpToolbar>
-            <BpSelect
-              v-model:value="serviceFilter"
-              clearable
-              size="small"
-              placeholder="All services"
-              :options="serviceOptions"
-              style="width: 190px"
-            />
+            <NSpace :size="8" align="center" wrap>
+              <BpInput
+                v-model:value="roleSearch"
+                clearable
+                size="small"
+                placeholder="Search role code or name"
+                style="width: 210px"
+                @keyup.enter="() => { rolesPagination.page = 1; loadRoles(); }"
+                @clear="() => { rolesPagination.page = 1; loadRoles(); }"
+              />
+              <BpSelect
+                v-model:value="serviceFilter"
+                clearable
+                size="small"
+                placeholder="All services"
+                :options="serviceOptions"
+                style="width: 170px"
+                @update:value="applyServiceFilter"
+              />
+              <NButton size="small" secondary @click="loadRoles">Refresh</NButton>
+            </NSpace>
             <NButton size="small" type="primary" @click="showRoleModal = true">Create Role</NButton>
           </BpToolbar>
           <BpEmptyState
-            v-if="!loading && filteredRoles.length === 0"
+            v-if="!loadingRoles && roles.length === 0"
             title="No roles found"
-            description="Adjust the service filter or create a new role."
+            description="Adjust the search/service filter or create a new role."
           />
           <BpDataTable
             v-else
-            :loading="loading"
+            remote
+            :loading="loadingRoles"
             :columns="roleColumns"
-            :data="filteredRoles"
+            :data="roles"
+            :pagination="rolesPagination"
             :row-key="(r: RoleView) => r.id"
+            @update:page="(p: number) => { rolesPagination.page = p; loadRoles(); }"
+            @update:page-size="(s: number) => { rolesPagination.pageSize = s; rolesPagination.page = 1; loadRoles(); }"
           />
         </NSpace>
       </NTabPane>
@@ -261,27 +324,44 @@ onMounted(() => {
       <NTabPane name="permissions" tab="Permissions">
         <NSpace vertical :size="12">
           <BpToolbar>
-            <BpSelect
-              v-model:value="serviceFilter"
-              clearable
-              size="small"
-              placeholder="All services"
-              :options="serviceOptions"
-              style="width: 190px"
-            />
+            <NSpace :size="8" align="center" wrap>
+              <BpInput
+                v-model:value="permSearch"
+                clearable
+                size="small"
+                placeholder="Search permission code"
+                style="width: 210px"
+                @keyup.enter="() => { permsPagination.page = 1; loadPermissions(); }"
+                @clear="() => { permsPagination.page = 1; loadPermissions(); }"
+              />
+              <BpSelect
+                v-model:value="serviceFilter"
+                clearable
+                size="small"
+                placeholder="All services"
+                :options="serviceOptions"
+                style="width: 170px"
+                @update:value="applyServiceFilter"
+              />
+              <NButton size="small" secondary @click="loadPermissions">Refresh</NButton>
+            </NSpace>
             <NButton size="small" type="primary" @click="showPermModal = true">Add Permission</NButton>
           </BpToolbar>
           <BpEmptyState
-            v-if="!loading && filteredPermissions.length === 0"
+            v-if="!loadingPerms && permissions.length === 0"
             title="No permissions found"
-            description="Adjust the service filter or add a new permission."
+            description="Adjust the search/service filter or add a new permission."
           />
           <BpDataTable
             v-else
-            :loading="loading"
+            remote
+            :loading="loadingPerms"
             :columns="permColumns"
-            :data="filteredPermissions"
+            :data="permissions"
+            :pagination="permsPagination"
             :row-key="(p: PermissionView) => p.id"
+            @update:page="(p: number) => { permsPagination.page = p; loadPermissions(); }"
+            @update:page-size="(s: number) => { permsPagination.pageSize = s; permsPagination.page = 1; loadPermissions(); }"
           />
         </NSpace>
       </NTabPane>

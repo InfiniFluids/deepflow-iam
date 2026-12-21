@@ -291,3 +291,15 @@ class AppUserRemoveResponse(BaseModel):
     removed_roles: list[str]
     removed_permissions: list[str]
     removed_grants: int
+
+
+class UserEffectivePermissionsView(BaseModel):
+    """Breakdown of a user's role-inherited, direct, and effective permissions."""
+
+    user_id: UUID
+    username: str
+    is_superuser: bool
+    role_codes: list[str]
+    role_permissions: list[str]
+    direct_permissions: list[str]
+    effective_permissions: list[str]

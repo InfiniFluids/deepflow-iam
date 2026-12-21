@@ -3,6 +3,7 @@ import { computed, h, onMounted, reactive, ref } from "vue";
 import {
   BpBadge,
   BpCheckbox,
+  BpConfirmDialog,
   BpDataTable,
   BpEmptyState,
   BpInput,
@@ -28,6 +29,7 @@ import {
   fetchCatalogResources,
   fetchPermissions,
   fetchRoles,
+  fetchUserEffectivePermissions,
   fetchUserGrants,
   fetchUserPermissions,
   fetchUsers,
@@ -39,6 +41,7 @@ import {
   type ResourceCatalogView,
   type ResourceGrantInput,
   type RoleView,
+  type UserEffectivePermissionsView,
   type UserView,
 } from "../api/client";
 
@@ -50,11 +53,25 @@ const roles = ref<RoleView[]>([]);
 const allPermissions = ref<PermissionView[]>([]);
 const catalog = ref<ResourceCatalogView[]>([]);
 
+const searchFilter = ref("");
+const activeFilter = ref<string | null>(null);
+const roleFilter = ref<string | null>(null);
+const serviceFilter = ref<string | null>(null);
+
 const pagination = reactive({
   page: 1,
   pageSize: 20,
   itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [20, 50, 100],
 });
+
+const showDisableConfirm = ref(false);
+const pendingDisableUser = ref<UserView | null>(null);
+
+const showEffectiveModal = ref(false);
+const loadingEffective = ref(false);
+const effectiveData = ref<UserEffectivePermissionsView | null>(null);
 
 const showCreateModal = ref(false);
 const creating = ref(false);
@@ -107,6 +124,24 @@ const roleOptions = computed(() =>
   roles.value.map((r) => ({ label: `${r.name} (${r.code})`, value: r.code })),
 );
 
+const serviceOptions = computed(() => {
+  const set = new Set<string>(["global"]);
+  for (const r of roles.value) {
+    if (r.service) set.add(r.service);
+  }
+  for (const c of catalog.value) {
+    if (c.service) set.add(c.service);
+  }
+  return Array.from(set)
+    .sort()
+    .map((s) => ({ label: s, value: s }));
+});
+
+const activeFilterOptions = [
+  { label: "Active", value: "true" },
+  { label: "Inactive", value: "false" },
+];
+
 const catalogResourceOptions = computed(() => {
   const opts = catalog.value.map((c) => ({
     label: `${c.display_name} (${c.resource_type}:${c.resource_id})`,
@@ -134,8 +169,13 @@ async function loadAll(): Promise<void> {
   loading.value = true;
   try {
     const [uRes, rRes, cRes] = await Promise.all([
-      fetchUsers(pagination.page, pagination.pageSize),
-      fetchRoles(1, 50),
+      fetchUsers(pagination.page, pagination.pageSize, {
+        search: searchFilter.value,
+        is_active: activeFilter.value === null ? undefined : activeFilter.value === "true",
+        role_code: roleFilter.value || undefined,
+        service: serviceFilter.value || undefined,
+      }),
+      fetchRoles(1, 100),
       fetchCatalogResources(1, 200),
     ]);
     users.value = uRes.data;
@@ -146,6 +186,25 @@ async function loadAll(): Promise<void> {
     message.error(err instanceof Error ? err.message : "Could not load users.");
   } finally {
     loading.value = false;
+  }
+}
+
+function applyFilters(): void {
+  pagination.page = 1;
+  void loadAll();
+}
+
+async function openEffectiveModal(row: UserView): Promise<void> {
+  targetUser.value = row;
+  effectiveData.value = null;
+  showEffectiveModal.value = true;
+  loadingEffective.value = true;
+  try {
+    effectiveData.value = await fetchUserEffectivePermissions(row.id);
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : "Could not load effective permissions.");
+  } finally {
+    loadingEffective.value = false;
   }
 }
 
@@ -230,11 +289,31 @@ async function handleSaveEdit(): Promise<void> {
 }
 
 async function handleToggleActive(row: UserView, isActive: boolean): Promise<void> {
+  if (!isActive) {
+    pendingDisableUser.value = row;
+    showDisableConfirm.value = true;
+    return;
+  }
   try {
-    await patchUser(row.id, { is_active: isActive });
+    await patchUser(row.id, { is_active: true });
+    message.success(`Activated ${row.username}.`);
     await loadAll();
   } catch (err) {
     message.error(err instanceof Error ? err.message : "Could not update user.");
+  }
+}
+
+async function confirmDisableUser(): Promise<void> {
+  const row = pendingDisableUser.value;
+  showDisableConfirm.value = false;
+  pendingDisableUser.value = null;
+  if (!row) return;
+  try {
+    await patchUser(row.id, { is_active: false });
+    message.success(`Deactivated ${row.username}.`);
+    await loadAll();
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : "Could not deactivate user.");
   }
 }
 
@@ -396,7 +475,7 @@ const columns: DataTableColumns<UserView> = [
   {
     title: "Actions",
     key: "actions",
-    width: 300,
+    width: 370,
     render: (r) =>
       h(NSpace, { size: 6 }, () => [
         h(NButton, { size: "small", secondary: true, onClick: () => openEditModal(r) }, () => "Edit"),
@@ -405,6 +484,11 @@ const columns: DataTableColumns<UserView> = [
           NButton,
           { size: "small", secondary: true, onClick: () => openDirectPermsModal(r) },
           () => "Perms",
+        ),
+        h(
+          NButton,
+          { size: "small", secondary: true, onClick: () => openEffectiveModal(r) },
+          () => "Effective",
         ),
         h(NButton, { size: "small", secondary: true, onClick: () => openGrantsModal(r) }, () => "Grants"),
       ]),
@@ -424,14 +508,54 @@ onMounted(() => {
   <NCard size="small">
     <NSpace vertical :size="12">
       <BpToolbar>
-        <NButton size="small" secondary @click="loadAll">Refresh</NButton>
+        <NSpace :size="8" align="center" wrap>
+          <BpInput
+            v-model:value="searchFilter"
+            clearable
+            size="small"
+            placeholder="Search username, name, email"
+            style="width: 220px"
+            @keyup.enter="applyFilters"
+            @clear="applyFilters"
+          />
+          <BpSelect
+            v-model:value="activeFilter"
+            clearable
+            size="small"
+            placeholder="Status"
+            :options="activeFilterOptions"
+            style="width: 120px"
+            @update:value="applyFilters"
+          />
+          <BpSelect
+            v-model:value="roleFilter"
+            clearable
+            filterable
+            size="small"
+            placeholder="Role"
+            :options="roleOptions"
+            style="width: 170px"
+            @update:value="applyFilters"
+          />
+          <BpSelect
+            v-model:value="serviceFilter"
+            clearable
+            filterable
+            size="small"
+            placeholder="App / Service"
+            :options="serviceOptions"
+            style="width: 150px"
+            @update:value="applyFilters"
+          />
+          <NButton size="small" secondary @click="applyFilters">Refresh</NButton>
+        </NSpace>
         <NButton size="small" type="primary" @click="openCreateUser">Create User</NButton>
       </BpToolbar>
 
       <BpEmptyState
         v-if="!loading && users.length === 0"
         title="No users found"
-        description="Create an account to assign roles, permissions, or resource grants."
+        description="Adjust your search/filters or create a new account."
       />
       <BpDataTable
         v-else
@@ -442,6 +566,7 @@ onMounted(() => {
         :pagination="pagination"
         :row-key="(row: UserView) => row.id"
         @update:page="(p: number) => { pagination.page = p; loadAll(); }"
+        @update:page-size="(s: number) => { pagination.pageSize = s; pagination.page = 1; loadAll(); }"
       />
     </NSpace>
 
@@ -616,6 +741,77 @@ onMounted(() => {
           <NButton @click="showGrantsModal = false">Cancel</NButton>
           <NButton type="primary" :loading="savingGrants" @click="handleSaveGrants">Save Grants</NButton>
         </NSpace>
+      </NSpace>
+    </NModal>
+    <BpConfirmDialog
+      v-model:show="showDisableConfirm"
+      title="Deactivate User"
+      :message="`Deactivate '${pendingDisableUser?.username || ''}'? They will be unable to sign in to any connected app.`"
+      confirm-label="Deactivate"
+      cancel-label="Cancel"
+      danger
+      @confirm="confirmDisableUser"
+    />
+
+    <NModal
+      v-model:show="showEffectiveModal"
+      preset="card"
+      :title="`Effective Permissions: ${targetUser?.username || ''}`"
+      style="max-width: 600px"
+    >
+      <div v-if="loadingEffective" style="padding: 12px 0; opacity: 0.7">Loading...</div>
+      <NSpace v-else-if="effectiveData" vertical :size="14">
+        <div>
+          <div style="font-weight: 600; margin-bottom: 6px">
+            Total Effective ({{ effectiveData.effective_permissions.length }})
+            <BpBadge v-if="effectiveData.is_superuser" tone="warn" symbol="▲" style="margin-left: 8px">
+              superuser
+            </BpBadge>
+          </div>
+          <NSpace v-if="effectiveData.effective_permissions.length" :size="6" wrap>
+            <BpBadge
+              v-for="code in effectiveData.effective_permissions"
+              :key="`eff-${code}`"
+              tone="ok"
+              symbol="●"
+            >
+              {{ code }}
+            </BpBadge>
+          </NSpace>
+          <div v-else style="opacity: 0.65">None</div>
+        </div>
+        <div>
+          <div style="font-weight: 600; margin-bottom: 6px">
+            From Roles ({{ effectiveData.role_permissions.length }})
+          </div>
+          <NSpace v-if="effectiveData.role_permissions.length" :size="6" wrap>
+            <BpBadge
+              v-for="code in effectiveData.role_permissions"
+              :key="`role-${code}`"
+              tone="info"
+              symbol="■"
+            >
+              {{ code }}
+            </BpBadge>
+          </NSpace>
+          <div v-else style="opacity: 0.65">None</div>
+        </div>
+        <div>
+          <div style="font-weight: 600; margin-bottom: 6px">
+            Direct Grants ({{ effectiveData.direct_permissions.length }})
+          </div>
+          <NSpace v-if="effectiveData.direct_permissions.length" :size="6" wrap>
+            <BpBadge
+              v-for="code in effectiveData.direct_permissions"
+              :key="`dir-${code}`"
+              tone="neutral"
+              symbol="◆"
+            >
+              {{ code }}
+            </BpBadge>
+          </NSpace>
+          <div v-else style="opacity: 0.65">None</div>
+        </div>
       </NSpace>
     </NModal>
   </NCard>

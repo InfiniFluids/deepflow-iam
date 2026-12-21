@@ -4,6 +4,7 @@ All notable changes to `deepflow-iam` are documented in this file.
 
 ## [Unreleased]
 
+- Added query filters (`search`, `is_active`, `is_superuser`, `role_code`, `service`) to `GET /api/v1/users`, `search` to `GET /api/v1/roles` and `GET /api/v1/permissions`, and `GET /api/v1/users/{user_id}/effective-permissions`. Upgraded `UsersPanel.vue` (filter bar, page-size selector, `BpConfirmDialog` on deactivate, Effective Permissions modal), `RolesPanel.vue` (remote search & pagination on both tabs), and `AuditLogsPanel.vue` (pretty JSON detail modal).
 - Added delegated app-scoped administration API (`/api/v1/apps/{service}/...`) authorized by `<service>:iam:manage` or `is_superuser`: list app users/roles/permissions, replace app-scoped roles, direct permissions, and resource grants without touching other apps, and revoke app access via `DELETE /api/v1/apps/{service}/users/{user_id}` without deleting the global user record. Blocks cross-service mutations, `global` delegation, and `<service>:iam:manage` privilege escalation.
 - Archived `deepflow-iam` brand logos under `assets/logos/{svg,png}` and integrated theme-aware SVG marks (`web/public/logos/`) into `web/index.html` favicon, login card header, and sidebar header in `web/src/App.vue`.
 - Upgraded `@deepflow/blueprint` to `0.3.2` (bundles offline `.woff2` subsets for `Space Grotesk`, `IBM Plex Sans`, and `IBM Plex Mono` including Vietnamese, loaded automatically by `components.css`).

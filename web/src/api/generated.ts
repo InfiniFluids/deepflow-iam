@@ -188,6 +188,16 @@ export interface UserCreateRequest {
   role_codes?: Array<string>;
 }
 
+export interface UserEffectivePermissionsView {
+  user_id: string;
+  username: string;
+  is_superuser: boolean;
+  role_codes: Array<string>;
+  role_permissions: Array<string>;
+  direct_permissions: Array<string>;
+  effective_permissions: Array<string>;
+}
+
 export interface UserGrantsReplaceRequest {
   grants: Array<ResourceGrantInput>;
 }

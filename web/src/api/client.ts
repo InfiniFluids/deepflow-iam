@@ -119,8 +119,42 @@ export function fetchMe(): Promise<AuthMeResponse> {
   return requestJson("/api/v1/auth/me");
 }
 
-export function fetchUsers(page = 1, size = 20): Promise<PaginatedResponse<UserView>> {
-  return requestJson(`/api/v1/users?page=${page}&size=${size}`);
+export interface UserEffectivePermissionsView {
+  user_id: string;
+  username: string;
+  is_superuser: boolean;
+  role_codes: string[];
+  role_permissions: string[];
+  direct_permissions: string[];
+  effective_permissions: string[];
+}
+
+export interface UserListFilters {
+  search?: string;
+  is_active?: boolean;
+  is_superuser?: boolean;
+  role_code?: string;
+  service?: string;
+}
+
+export function fetchUsers(
+  page = 1,
+  size = 20,
+  filters?: UserListFilters,
+): Promise<PaginatedResponse<UserView>> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (filters?.search?.trim()) params.set("search", filters.search.trim());
+  if (filters?.is_active !== undefined) params.set("is_active", String(filters.is_active));
+  if (filters?.is_superuser !== undefined) params.set("is_superuser", String(filters.is_superuser));
+  if (filters?.role_code) params.set("role_code", filters.role_code);
+  if (filters?.service) params.set("service", filters.service);
+  return requestJson(`/api/v1/users?${params.toString()}`);
+}
+
+export function fetchUserEffectivePermissions(
+  userId: string,
+): Promise<UserEffectivePermissionsView> {
+  return requestJson(`/api/v1/users/${encodeURIComponent(userId)}/effective-permissions`);
 }
 
 export function createUser(input: UserCreateRequest): Promise<UserView> {
@@ -180,9 +214,11 @@ export function fetchRoles(
   page = 1,
   size = 50,
   service?: string,
+  search?: string,
 ): Promise<PaginatedResponse<RoleView>> {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (service) params.set("service", service);
+  if (search?.trim()) params.set("search", search.trim());
   return requestJson(`/api/v1/roles?${params.toString()}`);
 }
 
@@ -207,9 +243,11 @@ export function fetchPermissions(
   page = 1,
   size = 100,
   service?: string,
+  search?: string,
 ): Promise<PaginatedResponse<PermissionView>> {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (service) params.set("service", service);
+  if (search?.trim()) params.set("search", search.trim());
   return requestJson(`/api/v1/permissions?${params.toString()}`);
 }
 
