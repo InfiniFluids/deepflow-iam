@@ -9,6 +9,40 @@ export interface PaginatedResponse<T> {
   pages: number;
 }
 
+export interface AppUserGrantsReplaceRequest {
+  grants?: Array<ResourceGrantInput>;
+}
+
+export interface AppUserPermissionsReplaceRequest {
+  permission_codes?: Array<string>;
+}
+
+export interface AppUserRemoveResponse {
+  service: string;
+  user_id: string;
+  removed_roles: Array<string>;
+  removed_permissions: Array<string>;
+  removed_grants: number;
+}
+
+export interface AppUserRolesReplaceRequest {
+  role_codes?: Array<string>;
+}
+
+export interface AppUserView {
+  id: string;
+  username: string;
+  email?: string | null;
+  full_name: string;
+  organization?: string | null;
+  job_title?: string | null;
+  is_active: boolean;
+  roles: Array<string>;
+  direct_permissions: Array<string>;
+  effective_permissions: Array<string>;
+  resource_grants: Array<ResourceGrantView>;
+}
+
 export interface AuditLogView {
   id: string;
   actor_user_id: string | null;

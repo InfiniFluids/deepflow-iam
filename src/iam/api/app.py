@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from iam.api.routes_admin import router as admin_router
+from iam.api.routes_apps import router as apps_router
 from iam.api.routes_auth import router as auth_router
 from iam.bootstrap import seed_defaults
 from iam.core.db import get_engine
@@ -29,6 +30,7 @@ def create_iam_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(admin_router)
+    app.include_router(apps_router)
     return app
 
 

@@ -4,6 +4,7 @@ All notable changes to `deepflow-iam` are documented in this file.
 
 ## [Unreleased]
 
+- Added delegated app-scoped administration API (`/api/v1/apps/{service}/...`) authorized by `<service>:iam:manage` or `is_superuser`: list app users/roles/permissions, replace app-scoped roles, direct permissions, and resource grants without touching other apps, and revoke app access via `DELETE /api/v1/apps/{service}/users/{user_id}` without deleting the global user record. Blocks cross-service mutations, `global` delegation, and `<service>:iam:manage` privilege escalation.
 - Archived `deepflow-iam` brand logos under `assets/logos/{svg,png}` and integrated theme-aware SVG marks (`web/public/logos/`) into `web/index.html` favicon, login card header, and sidebar header in `web/src/App.vue`.
 - Upgraded `@deepflow/blueprint` to `0.3.2` (bundles offline `.woff2` subsets for `Space Grotesk`, `IBM Plex Sans`, and `IBM Plex Mono` including Vietnamese, loaded automatically by `components.css`).
 - Upgraded `@deepflow/blueprint` to `0.3.1` (default accent aligned to `#111844` light / `#4f6ef7` dark with hover/pressed states), removed legacy `web/src/styles/theme.ts`, and refactored `App.vue`, `UsersPanel.vue`, `RolesPanel.vue`, `CatalogPanel.vue`, and `AuditLogsPanel.vue` to use Blueprint components (`BpAlert`, `BpBadge`, `BpCheckbox`, `BpDataTable`, `BpEmptyState`, `BpInput`, `BpSelect`, `BpSwitch`, `BpTextarea`, `BpToolbar`).

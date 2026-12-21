@@ -247,3 +247,47 @@ class AuditLogView(BaseModel):
     target_id: str
     detail: dict[str, Any]
     created_at: datetime
+
+
+class AppUserView(BaseModel):
+    """User access summary strictly scoped to a single application service."""
+
+    id: UUID
+    username: str
+    email: str | None = None
+    full_name: str
+    organization: str | None = None
+    job_title: str | None = None
+    is_active: bool
+    roles: list[str]
+    direct_permissions: list[str]
+    effective_permissions: list[str]
+    resource_grants: list[ResourceGrantView]
+
+
+class AppUserRolesReplaceRequest(BaseModel):
+    """Replace a user's roles within a single application service."""
+
+    role_codes: list[str] = Field(default_factory=list)
+
+
+class AppUserPermissionsReplaceRequest(BaseModel):
+    """Replace a user's direct permissions within a single application service."""
+
+    permission_codes: list[str] = Field(default_factory=list)
+
+
+class AppUserGrantsReplaceRequest(BaseModel):
+    """Replace a user's resource grants within a single application service."""
+
+    grants: list[ResourceGrantInput] = Field(default_factory=list)
+
+
+class AppUserRemoveResponse(BaseModel):
+    """Summary returned when a user's access to a single app is revoked."""
+
+    service: str
+    user_id: UUID
+    removed_roles: list[str]
+    removed_permissions: list[str]
+    removed_grants: int
