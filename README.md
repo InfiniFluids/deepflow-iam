@@ -8,6 +8,7 @@ Centralized Authentication (JWT), Role-Based Access Control (RBAC), and Resource
 - **AuthZ**: Roles + functional Permissions (`lake:read`, `lake:zfv:write`, `task:dispatch`, ...) + per-user Resource Grants (`service`, `resource_type`, `resource_id`, `action`), verified via `/api/v1/auth/authorize`.
 - **Resource Catalog Sync**: Syncs dynamic resources (such as reservoirs from `deepflow-turbine` `GET /api/v1/lakes`) into PostgreSQL so administrators assign resource permissions without manual ID typos.
 - **Admin UI**: Vue 3 + Naive UI console for managing users, roles, permissions, resource grants, and catalog sync.
+- **Delegated App-Scoped Admin API**: Per-app user/role/permission/grant management under `/api/v1/apps/{service}/...` (see [docs/app-scoped-admin.md](docs/app-scoped-admin.md)).
 
 ## Quick Start
 
