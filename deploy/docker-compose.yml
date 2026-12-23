@@ -1,5 +1,11 @@
 name: deepflow-iam
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
   iam-migrate:
     build:
@@ -7,6 +13,8 @@ services:
       dockerfile: deploy/Dockerfile.api
     env_file: ../.env
     command: ["uv", "run", "alembic", "upgrade", "head"]
+    mem_limit: 512m
+    logging: *default-logging
     networks:
       - deepinfra-network
 
@@ -16,6 +24,8 @@ services:
       dockerfile: deploy/Dockerfile.api
     restart: unless-stopped
     env_file: ../.env
+    mem_limit: 512m
+    logging: *default-logging
     depends_on:
       iam-migrate:
         condition: service_completed_successfully
@@ -38,6 +48,8 @@ services:
       IAM_API_PORT: ${IAM_API_PORT:-8301}
     ports:
       - "${IAM_WEB_PORT:-8300}:80"
+    mem_limit: 128m
+    logging: *default-logging
     depends_on:
       - iam-api
     networks:
