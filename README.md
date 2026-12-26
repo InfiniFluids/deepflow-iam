@@ -1,3 +1,11 @@
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logos/svg/deepflow-iam-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/logos/svg/deepflow-iam-light.svg" />
+    <img alt="deepflow-iam logo" src="assets/logos/svg/deepflow-iam-dark.svg" width="64" height="64" />
+  </picture>
+</p>
+
 # deepflow-iam
 
 Centralized Authentication (JWT), Role-Based Access Control (RBAC), and Resource Scope Management for DeepFlow platforms (`deepflow-turbine` and domain applications).
