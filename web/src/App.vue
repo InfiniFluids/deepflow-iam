@@ -47,7 +47,7 @@ const menuOptions: MenuOption[] = sections.map((s) => ({ label: s.label, key: s.
 
 const isDark = ref(false);
 const logoSrc = computed(() =>
-  isDark.value ? "/logos/deepflow-iam-dark.svg" : "/logos/deepflow-iam-light.svg",
+  isDark.value ? "/logos/deepflow-iam-dark-square.svg" : "/logos/deepflow-iam-light-square.svg",
 );
 watch(
   isDark,
