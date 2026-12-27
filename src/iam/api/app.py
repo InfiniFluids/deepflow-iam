@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from iam import __version__
 from iam.api.routes_admin import router as admin_router
 from iam.api.routes_apps import router as apps_router
 from iam.api.routes_auth import router as auth_router
@@ -22,11 +23,11 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_iam_app() -> FastAPI:
     """Create the deepflow-iam FastAPI application."""
-    app = FastAPI(title="deepflow-iam", version="0.1.0", lifespan=_lifespan)
+    app = FastAPI(title="deepflow-iam", version=__version__, lifespan=_lifespan)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "service": "deepflow-iam"}
+        return {"status": "ok", "service": "deepflow-iam", "version": __version__}
 
     app.include_router(auth_router)
     app.include_router(admin_router)
