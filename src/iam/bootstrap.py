@@ -16,6 +16,12 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str]] = [
     ("lake:month:reopen", "turbine", "Reopen finalized monthly telemetry rollups"),
     ("task:dispatch", "turbine", "Dispatch manual tasks to worker queues"),
     ("schedule:manage", "turbine", "Create, update, toggle, or delete schedules"),
+    ("prolecturer:own:read", "prolecturer", "Read own ProLecturer profile, workload, and evidence"),
+    ("prolecturer:own:write", "prolecturer", "Manage own ProLecturer teaching and research"),
+    ("prolecturer:all:read", "prolecturer", "View workload and evidence across all lecturers"),
+    ("prolecturer:all:write", "prolecturer", "Manage and finalize workload across all lecturers"),
+    ("prolecturer:report:export", "prolecturer", "Export Excel, Word, and PDF workload reports"),
+    ("prolecturer:admin", "prolecturer", "Administer ProLecturer catalogs and profiles"),
 ]
 
 DEFAULT_ROLES: list[tuple[str, str, str, list[str]]] = [
@@ -36,6 +42,46 @@ DEFAULT_ROLES: list[tuple[str, str, str, list[str]]] = [
         "Viewer",
         "Read-only access to granted resources",
         ["lake:read"],
+    ),
+    (
+        "prolecturer_admin",
+        "ProLecturer Administrator",
+        "Full TLU ProLecturer access across all lecturers and reports",
+        [
+            "prolecturer:own:read",
+            "prolecturer:own:write",
+            "prolecturer:all:read",
+            "prolecturer:all:write",
+            "prolecturer:report:export",
+            "prolecturer:admin",
+        ],
+    ),
+    (
+        "prolecturer_moderator",
+        "ProLecturer Moderator",
+        "Department head / moderator access to review all lecturers and export reports",
+        [
+            "prolecturer:own:read",
+            "prolecturer:own:write",
+            "prolecturer:all:read",
+            "prolecturer:report:export",
+        ],
+    ),
+    (
+        "prolecturer_lecturer",
+        "ProLecturer Lecturer",
+        "Standard TLU lecturer managing own teaching, research, evidence, and reports",
+        [
+            "prolecturer:own:read",
+            "prolecturer:own:write",
+            "prolecturer:report:export",
+        ],
+    ),
+    (
+        "prolecturer_guest",
+        "ProLecturer Guest",
+        "Read-only TLU ProLecturer access to own workspace",
+        ["prolecturer:own:read"],
     ),
 ]
 
@@ -59,7 +105,14 @@ async def seed_defaults(session: AsyncSession) -> None:
     for code, name, description, perm_codes in DEFAULT_ROLES:
         role = existing_roles.get(code)
         if role is None:
-            role = RoleRecord(code=code, name=name, description=description, created_at=now)
+            role_service = "prolecturer" if code.startswith("prolecturer_") else "global"
+            role = RoleRecord(
+                code=code,
+                name=name,
+                service=role_service,
+                description=description,
+                created_at=now,
+            )
             session.add(role)
             await session.flush()
             for p_code in perm_codes:
