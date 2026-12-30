@@ -22,6 +22,7 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str]] = [
     ("prolecturer:all:write", "prolecturer", "Manage and finalize workload across all lecturers"),
     ("prolecturer:report:export", "prolecturer", "Export Excel, Word, and PDF workload reports"),
     ("prolecturer:admin", "prolecturer", "Administer ProLecturer catalogs and profiles"),
+    ("prolecturer:iam:manage", "prolecturer", "Manage ProLecturer app-scoped users and roles"),
 ]
 
 DEFAULT_ROLES: list[tuple[str, str, str, list[str]]] = [
@@ -54,6 +55,7 @@ DEFAULT_ROLES: list[tuple[str, str, str, list[str]]] = [
             "prolecturer:all:write",
             "prolecturer:report:export",
             "prolecturer:admin",
+            "prolecturer:iam:manage",
         ],
     ),
     (
