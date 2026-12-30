@@ -9,6 +9,24 @@ export interface PaginatedResponse<T> {
   pages: number;
 }
 
+export interface AppRoleUpsertRequest {
+  code: string;
+  name: string;
+  description?: string;
+  permission_codes?: Array<string>;
+}
+
+export interface AppUserCreateRequest {
+  username: string;
+  password: string;
+  full_name?: string;
+  email?: string | null;
+  organization?: string | null;
+  job_title?: string | null;
+  phone?: string | null;
+  role_codes?: Array<string>;
+}
+
 export interface AppUserGrantsReplaceRequest {
   grants?: Array<ResourceGrantInput>;
 }
@@ -27,6 +45,16 @@ export interface AppUserRemoveResponse {
 
 export interface AppUserRolesReplaceRequest {
   role_codes?: Array<string>;
+}
+
+export interface AppUserUpdateRequest {
+  full_name?: string | null;
+  email?: string | null;
+  organization?: string | null;
+  job_title?: string | null;
+  phone?: string | null;
+  is_active?: boolean | null;
+  password?: string | null;
 }
 
 export interface AppUserView {

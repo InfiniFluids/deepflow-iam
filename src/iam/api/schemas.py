@@ -277,6 +277,40 @@ class AppUserPermissionsReplaceRequest(BaseModel):
     permission_codes: list[str] = Field(default_factory=list)
 
 
+class AppUserCreateRequest(BaseModel):
+    """Create a new user strictly scoped to a single application service."""
+
+    username: str = Field(min_length=3, max_length=64)
+    password: str = Field(min_length=6, max_length=128)
+    full_name: str = Field(default="", max_length=128)
+    email: str | None = Field(default=None, max_length=255)
+    organization: str | None = Field(default=None, max_length=255)
+    job_title: str | None = Field(default=None, max_length=128)
+    phone: str | None = Field(default=None, max_length=64)
+    role_codes: list[str] = Field(default_factory=list)
+
+
+class AppUserUpdateRequest(BaseModel):
+    """Update a user exclusively scoped to a single application service."""
+
+    full_name: str | None = Field(default=None, max_length=128)
+    email: str | None = Field(default=None, max_length=255)
+    organization: str | None = Field(default=None, max_length=255)
+    job_title: str | None = Field(default=None, max_length=128)
+    phone: str | None = Field(default=None, max_length=64)
+    is_active: bool | None = None
+    password: str | None = Field(default=None, min_length=6, max_length=128)
+
+
+class AppRoleUpsertRequest(BaseModel):
+    """Create or update a role strictly scoped to a single application service."""
+
+    code: str = Field(min_length=2, max_length=64)
+    name: str = Field(min_length=1, max_length=128)
+    description: str = Field(default="", max_length=512)
+    permission_codes: list[str] = Field(default_factory=list)
+
+
 class AppUserGrantsReplaceRequest(BaseModel):
     """Replace a user's resource grants within a single application service."""
 

@@ -8,9 +8,35 @@ from iam.api.routes_apps import (
     ensure_scoped_grants_allowed,
     ensure_scoped_permissions_allowed,
     ensure_scoped_roles_allowed,
+    ensure_user_exclusive_to_service,
     validate_scoped_service,
 )
 from iam.api.schemas import ResourceGrantInput
+
+
+def test_ensure_user_exclusive_to_service_blocks_superuser_and_multi_app() -> None:
+    # Exclusive user (only in prolecturer or newly created) is allowed
+    ensure_user_exclusive_to_service(
+        "prolecturer", target_is_superuser=False, external_services={"prolecturer"}
+    )
+    ensure_user_exclusive_to_service(
+        "prolecturer", target_is_superuser=False, external_services=set()
+    )
+
+    # Global superuser is always blocked
+    with pytest.raises(HTTPException) as su_exc:
+        ensure_user_exclusive_to_service(
+            "prolecturer", target_is_superuser=True, external_services={"prolecturer"}
+        )
+    assert su_exc.value.status_code == 403
+
+    # Multi-app or global-role user is blocked
+    for services in ({"prolecturer", "turbine"}, {"global"}, {"turbine"}):
+        with pytest.raises(HTTPException) as multi_exc:
+            ensure_user_exclusive_to_service(
+                "prolecturer", target_is_superuser=False, external_services=services
+            )
+        assert multi_exc.value.status_code == 403
 
 
 def test_validate_scoped_service() -> None:

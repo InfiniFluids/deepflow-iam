@@ -11,10 +11,13 @@ from sqlalchemy import and_, delete, or_, select
 
 from iam.api.deps import CurrentUserDep, SessionDep, resolve_user_context
 from iam.api.schemas import (
+    AppRoleUpsertRequest,
+    AppUserCreateRequest,
     AppUserGrantsReplaceRequest,
     AppUserPermissionsReplaceRequest,
     AppUserRemoveResponse,
     AppUserRolesReplaceRequest,
+    AppUserUpdateRequest,
     AppUserView,
     PermissionView,
     ResourceGrantInput,
@@ -22,7 +25,8 @@ from iam.api.schemas import (
     RoleView,
 )
 from iam.audit import add_audit_log
-from iam.core.contracts import PaginatedResponse
+from iam.core.contracts import PaginatedResponse, utc_now
+from iam.core.security import hash_password
 from iam.models import (
     PermissionRecord,
     RolePermissionRecord,
@@ -127,6 +131,29 @@ def ensure_scoped_grants_allowed(service: str, grants: list[ResourceGrantInput])
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Resource grants outside app scope '{service}': {', '.join(cross_service)}",
+        )
+
+
+def ensure_user_exclusive_to_service(
+    service: str,
+    *,
+    target_is_superuser: bool,
+    external_services: set[str],
+) -> None:
+    """Block app-scoped identity mutations on superusers or multi-app/global accounts."""
+    if target_is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot modify a global superuser via app-scoped API",
+        )
+    others = sorted(s for s in external_services if s != service)
+    if others:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"User belongs to other service scopes ({', '.join(others)}); "
+                f"only '{service}' role bindings or revocation may be managed here"
+            ),
         )
 
 
@@ -765,3 +792,298 @@ async def remove_app_user_endpoint(
         removed_permissions=removed_perm_codes,
         removed_grants=len(scoped_grants),
     )
+
+
+async def _collect_user_services(session: SessionDep, user_id: UUID) -> set[str]:
+    role_services = (
+        await session.scalars(
+            select(RoleRecord.service)
+            .join(UserRoleRecord, UserRoleRecord.role_id == RoleRecord.id)
+            .where(UserRoleRecord.user_id == user_id)
+        )
+    ).all()
+    perm_services = (
+        await session.scalars(
+            select(PermissionRecord.service)
+            .join(UserPermissionRecord, UserPermissionRecord.permission_id == PermissionRecord.id)
+            .where(UserPermissionRecord.user_id == user_id)
+        )
+    ).all()
+    grant_services = (
+        await session.scalars(
+            select(UserResourceGrantRecord.service).where(
+                UserResourceGrantRecord.user_id == user_id
+            )
+        )
+    ).all()
+    return set(role_services) | set(perm_services) | set(grant_services)
+
+
+@router.post("/{service}/users", response_model=AppUserView, status_code=status.HTTP_201_CREATED)
+async def create_app_user(
+    service: str,
+    payload: AppUserCreateRequest,
+    caller: CurrentUserDep,
+    session: SessionDep,
+) -> AppUserView:
+    scoped = await _authorize_app_admin(session, caller, service)
+    username = payload.username.strip()
+    existing = await session.scalar(select(UserRecord).where(UserRecord.username == username))
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Username '{username}' already exists in deepflow-iam",
+        )
+
+    all_roles = list((await session.scalars(select(RoleRecord))).all())
+    role_by_code = {r.code: r for r in all_roles}
+    role_service_map = {r.code: r.service for r in all_roles}
+    role_perms_by_id = await _load_role_perms(session, all_roles)
+    role_perms_map = {r.code: set(role_perms_by_id.get(r.id, [])) for r in all_roles}
+
+    validated_roles = ensure_scoped_roles_allowed(
+        scoped,
+        payload.role_codes,
+        role_service_map,
+        role_perms_map,
+        is_superuser=caller.is_superuser,
+    )
+
+    now = utc_now()
+    user = UserRecord(
+        username=username,
+        email=payload.email.strip() if payload.email else None,
+        full_name=payload.full_name.strip(),
+        organization=payload.organization.strip() if payload.organization else None,
+        job_title=payload.job_title.strip() if payload.job_title else None,
+        phone=payload.phone.strip() if payload.phone else None,
+        password_hash=hash_password(payload.password),
+        is_active=True,
+        is_superuser=False,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(user)
+    await session.flush()
+
+    for code in validated_roles:
+        session.add(UserRoleRecord(user_id=user.id, role_id=role_by_code[code].id))
+
+    add_audit_log(
+        session,
+        actor_user_id=caller.id,
+        actor_username=caller.username,
+        action="app.user.create",
+        target_type="user",
+        target_id=str(user.id),
+        detail={"service": scoped, "username": username, "roles": validated_roles},
+    )
+    await session.commit()
+    return await _build_app_user_view(session, user, scoped)
+
+
+@router.patch("/{service}/users/{user_id}", response_model=AppUserView)
+async def update_app_user(
+    service: str,
+    user_id: UUID,
+    payload: AppUserUpdateRequest,
+    caller: CurrentUserDep,
+    session: SessionDep,
+) -> AppUserView:
+    scoped = await _authorize_app_admin(session, caller, service)
+    user = await session.get(UserRecord, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user_services = await _collect_user_services(session, user.id)
+    ensure_user_exclusive_to_service(
+        scoped,
+        target_is_superuser=user.is_superuser,
+        external_services=user_services,
+    )
+
+    changed: list[str] = []
+    if payload.full_name is not None:
+        user.full_name = payload.full_name.strip()
+        changed.append("full_name")
+    if payload.email is not None:
+        user.email = payload.email.strip() or None
+        changed.append("email")
+    if payload.organization is not None:
+        user.organization = payload.organization.strip() or None
+        changed.append("organization")
+    if payload.job_title is not None:
+        user.job_title = payload.job_title.strip() or None
+        changed.append("job_title")
+    if payload.phone is not None:
+        user.phone = payload.phone.strip() or None
+        changed.append("phone")
+    if payload.is_active is not None:
+        user.is_active = payload.is_active
+        changed.append("is_active")
+    if payload.password is not None:
+        user.password_hash = hash_password(payload.password)
+        changed.append("password")
+
+    user.updated_at = utc_now()
+    add_audit_log(
+        session,
+        actor_user_id=caller.id,
+        actor_username=caller.username,
+        action="app.user.update",
+        target_type="user",
+        target_id=str(user.id),
+        detail={"service": scoped, "fields": changed},
+    )
+    await session.commit()
+    return await _build_app_user_view(session, user, scoped)
+
+
+@router.post("/{service}/roles", response_model=RoleView, status_code=status.HTTP_201_CREATED)
+async def create_app_role(
+    service: str,
+    payload: AppRoleUpsertRequest,
+    caller: CurrentUserDep,
+    session: SessionDep,
+) -> RoleView:
+    scoped = await _authorize_app_admin(session, caller, service)
+    code = payload.code.strip()
+    existing = await session.scalar(select(RoleRecord).where(RoleRecord.code == code))
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Role code '{code}' already exists",
+        )
+
+    all_perms = list((await session.scalars(select(PermissionRecord))).all())
+    perm_by_code = {p.code: p for p in all_perms}
+    perm_service_map = {p.code: p.service for p in all_perms}
+    validated_perms = ensure_scoped_permissions_allowed(
+        scoped,
+        payload.permission_codes,
+        perm_service_map,
+        is_superuser=caller.is_superuser,
+    )
+
+    role = RoleRecord(
+        code=code,
+        name=payload.name.strip(),
+        service=scoped,
+        description=payload.description.strip(),
+        created_at=utc_now(),
+    )
+    session.add(role)
+    await session.flush()
+    for p_code in validated_perms:
+        session.add(RolePermissionRecord(role_id=role.id, permission_id=perm_by_code[p_code].id))
+
+    add_audit_log(
+        session,
+        actor_user_id=caller.id,
+        actor_username=caller.username,
+        action="app.role.create",
+        target_type="role",
+        target_id=str(role.id),
+        detail={"service": scoped, "code": code, "permissions": validated_perms},
+    )
+    await session.commit()
+    return RoleView(
+        id=role.id,
+        code=role.code,
+        name=role.name,
+        service=role.service,
+        description=role.description,
+        permissions=validated_perms,
+    )
+
+
+@router.put("/{service}/roles/{role_id}", response_model=RoleView)
+async def update_app_role(
+    service: str,
+    role_id: UUID,
+    payload: AppRoleUpsertRequest,
+    caller: CurrentUserDep,
+    session: SessionDep,
+) -> RoleView:
+    scoped = await _authorize_app_admin(session, caller, service)
+    role = await session.get(RoleRecord, role_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+    if role.service != scoped:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Cannot modify role outside app scope '{scoped}'",
+        )
+
+    all_perms = list((await session.scalars(select(PermissionRecord))).all())
+    perm_by_code = {p.code: p for p in all_perms}
+    perm_service_map = {p.code: p.service for p in all_perms}
+    validated_perms = ensure_scoped_permissions_allowed(
+        scoped,
+        payload.permission_codes,
+        perm_service_map,
+        is_superuser=caller.is_superuser,
+    )
+
+    role.name = payload.name.strip()
+    role.description = payload.description.strip()
+    await session.execute(
+        delete(RolePermissionRecord).where(RolePermissionRecord.role_id == role.id)
+    )
+    for p_code in validated_perms:
+        session.add(RolePermissionRecord(role_id=role.id, permission_id=perm_by_code[p_code].id))
+
+    add_audit_log(
+        session,
+        actor_user_id=caller.id,
+        actor_username=caller.username,
+        action="app.role.update",
+        target_type="role",
+        target_id=str(role.id),
+        detail={"service": scoped, "code": role.code, "permissions": validated_perms},
+    )
+    await session.commit()
+    return RoleView(
+        id=role.id,
+        code=role.code,
+        name=role.name,
+        service=role.service,
+        description=role.description,
+        permissions=validated_perms,
+    )
+
+
+@router.delete("/{service}/roles/{role_id}")
+async def delete_app_role(
+    service: str,
+    role_id: UUID,
+    caller: CurrentUserDep,
+    session: SessionDep,
+) -> dict[str, bool]:
+    scoped = await _authorize_app_admin(session, caller, service)
+    role = await session.get(RoleRecord, role_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+    if role.service != scoped:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Cannot delete role outside app scope '{scoped}'",
+        )
+    role_perms = await _load_role_perms(session, [role])
+    if not caller.is_superuser and manage_permission_code(scoped) in role_perms.get(role.id, []):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Cannot delete delegated admin role for '{scoped}'",
+        )
+    await session.delete(role)
+    add_audit_log(
+        session,
+        actor_user_id=caller.id,
+        actor_username=caller.username,
+        action="app.role.delete",
+        target_type="role",
+        target_id=str(role_id),
+        detail={"service": scoped, "code": role.code},
+    )
+    await session.commit()
+    return {"deleted": True}
