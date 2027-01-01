@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14.0",
     "asyncpg>=0.30.0",
+    "deepflow-iam-sdk",
     "fastapi>=0.115.0",
     "greenlet>=3.1.0",
     "httpx>=0.28.0",
@@ -30,6 +31,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/iam"]
+
+[tool.uv.sources]
+deepflow-iam-sdk = { path = "sdk" }
 
 [tool.ruff]
 line-length = 100

@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from deepflow_iam_sdk import install_error_handlers
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +25,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 def create_iam_app() -> FastAPI:
     """Create the deepflow-iam FastAPI application."""
     app = FastAPI(title="deepflow-iam", version=__version__, lifespan=_lifespan)
+    install_error_handlers(app, service="deepflow-iam")
 
     @app.get("/health")
     async def health() -> dict[str, str]:
