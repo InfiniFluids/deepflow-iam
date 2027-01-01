@@ -3,7 +3,7 @@
 from uuid import UUID
 
 import jwt
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select, update
 
 from iam.api.deps import CurrentUserDep, SessionDep, resolve_user_context
@@ -19,6 +19,7 @@ from iam.api.schemas import (
     TokenResponse,
 )
 from iam.audit import add_audit_log
+from iam.core.config import get_settings
 from iam.core.contracts import utc_now
 from iam.core.security import (
     create_access_token,
@@ -30,6 +31,27 @@ from iam.core.security import (
 from iam.models import RefreshTokenRecord, UserRecord
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+PRIVATE_AUTH_HEADERS = {"Cache-Control": "private, no-store"}
+
+
+def _enforce_cookie_origin(request: Request) -> None:
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-site request denied",
+            headers=PRIVATE_AUTH_HEADERS,
+        )
+    allowed_raw = get_settings().cookie_allowed_origins.strip()
+    if not allowed_raw:
+        return
+    allowed = {o.strip().rstrip("/") for o in allowed_raw.split(",") if o.strip()}
+    origin = (request.headers.get("origin") or "").rstrip("/")
+    if origin and origin not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Origin not allowed for cookie authentication",
+            headers=PRIVATE_AUTH_HEADERS,
+        )
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -219,9 +241,81 @@ async def change_password_endpoint(
 
 
 @router.get("/me", response_model=AuthMeResponse)
-async def me_endpoint(user: CurrentUserDep, session: SessionDep) -> AuthMeResponse:
+async def me_endpoint(
+    user: CurrentUserDep,
+    session: SessionDep,
+    response: Response,
+) -> AuthMeResponse:
+    response.headers.update(PRIVATE_AUTH_HEADERS)
     user_view, perm_codes, grants = await resolve_user_context(session, user)
     return AuthMeResponse(user=user_view, permissions=perm_codes, resource_grants=grants)
+
+
+@router.get("/session", response_model=AuthMeResponse)
+async def cookie_session_endpoint(
+    user: CurrentUserDep,
+    session: SessionDep,
+    response: Response,
+) -> AuthMeResponse:
+    """Return current authenticated session (HttpOnly cookie or Bearer) with no-store headers."""
+    response.headers.update(PRIVATE_AUTH_HEADERS)
+    user_view, perm_codes, grants = await resolve_user_context(session, user)
+    return AuthMeResponse(user=user_view, permissions=perm_codes, resource_grants=grants)
+
+
+@router.post("/cookie-login", response_model=AuthMeResponse)
+async def cookie_login_endpoint(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+) -> AuthMeResponse:
+    """Issue HttpOnly SameSite=Strict access & refresh cookies without exposing tokens to JS."""
+    _enforce_cookie_origin(request)
+    token_resp = await login_endpoint(payload, session)
+    settings = get_settings()
+    response.headers.update(PRIVATE_AUTH_HEADERS)
+    response.set_cookie(
+        settings.cookie_access_name,
+        token_resp.access_token,
+        max_age=token_resp.expires_in,
+        path="/",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
+    response.set_cookie(
+        settings.cookie_refresh_name,
+        token_resp.refresh_token,
+        max_age=settings.refresh_token_expire_days * 86400,
+        path="/api/v1/auth",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
+    return AuthMeResponse(
+        user=token_resp.user,
+        permissions=token_resp.permissions,
+        resource_grants=token_resp.resource_grants,
+    )
+
+
+@router.post("/cookie-logout", response_model=StatusMessageResponse)
+async def cookie_logout_endpoint(
+    request: Request,
+    response: Response,
+    session: SessionDep,
+) -> StatusMessageResponse:
+    """Revoke refresh cookie at IAM and clear both HttpOnly session cookies."""
+    _enforce_cookie_origin(request)
+    settings = get_settings()
+    refresh_token = request.cookies.get(settings.cookie_refresh_name)
+    if refresh_token:
+        await logout_endpoint(LogoutRequest(refresh_token=refresh_token), session)
+    response.headers.update(PRIVATE_AUTH_HEADERS)
+    response.delete_cookie(settings.cookie_access_name, path="/")
+    response.delete_cookie(settings.cookie_refresh_name, path="/api/v1/auth")
+    return StatusMessageResponse(ok=True, message="Signed out")
 
 
 @router.post("/authorize", response_model=AuthorizeResponse)

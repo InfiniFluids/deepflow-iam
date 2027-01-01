@@ -4,12 +4,13 @@ from typing import Annotated
 from uuid import UUID
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from iam.api.schemas import ResourceGrantView, UserView
+from iam.core.config import get_settings
 from iam.core.db import get_session
 from iam.core.security import decode_token
 from iam.models import (
@@ -127,17 +128,26 @@ async def resolve_user_context(
 
 
 async def get_current_user(
+    request: Request,
     session: SessionDep,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> UserRecord:
-    """Authenticate caller from Bearer JWT access token."""
-    if creds is None:
+    """Authenticate caller from Bearer JWT or same-origin HttpOnly access cookie."""
+    token: str | None = creds.credentials if creds is not None else None
+    if token is None:
+        if request.headers.get("sec-fetch-site") == "cross-site":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cross-site cookie request denied",
+            )
+        token = request.cookies.get(get_settings().cookie_access_name)
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing bearer token",
+            detail="Missing authentication token",
         )
     try:
-        payload = decode_token(creds.credentials, expected_type="access")
+        payload = decode_token(token, expected_type="access")
         user_id = UUID(str(payload["sub"]))
     except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
         raise HTTPException(

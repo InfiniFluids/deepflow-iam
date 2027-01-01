@@ -22,6 +22,11 @@ class Settings(BaseSettings):
 
     turbine_data_api_url: str = "http://localhost:8202"
 
+    cookie_access_name: str = "deepflow_access"
+    cookie_refresh_name: str = "deepflow_refresh"
+    cookie_secure: bool = False
+    cookie_allowed_origins: str = ""
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
