@@ -23,6 +23,12 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str]] = [
     ("prolecturer:report:export", "prolecturer", "Export Excel, Word, and PDF workload reports"),
     ("prolecturer:admin", "prolecturer", "Administer ProLecturer catalogs and profiles"),
     ("prolecturer:iam:manage", "prolecturer", "Manage ProLecturer app-scoped users and roles"),
+    ("sfincs:project:read", "sfincs", "Read SFINCS projects, configs, runs, and comparisons"),
+    ("sfincs:project:write", "sfincs", "Create or edit SFINCS projects, DEM grids, and structures"),
+    ("sfincs:project:delete", "sfincs", "Delete SFINCS projects or simulation runs"),
+    ("sfincs:run:create", "sfincs", "Execute SFINCS hydraulic simulations"),
+    ("sfincs:run:publish", "sfincs", "Publish SFINCS flood maps to shared portals and TNNMap"),
+    ("sfincs:admin", "sfincs", "Administer all SFINCS Studio projects and settings"),
 ]
 
 DEFAULT_ROLES: list[tuple[str, str, str, list[str]]] = [
@@ -85,6 +91,36 @@ DEFAULT_ROLES: list[tuple[str, str, str, list[str]]] = [
         "Read-only TLU ProLecturer access to own workspace",
         ["prolecturer:own:read"],
     ),
+    (
+        "sfincs_admin",
+        "SFINCS Administrator",
+        "Full administrative access across SFINCS Studio projects, runs, and publishing",
+        [
+            "sfincs:project:read",
+            "sfincs:project:write",
+            "sfincs:project:delete",
+            "sfincs:run:create",
+            "sfincs:run:publish",
+            "sfincs:admin",
+        ],
+    ),
+    (
+        "sfincs_engineer",
+        "SFINCS Hydraulic Engineer",
+        "Build SFINCS domains, place hydraulic structures, run simulations, and publish results",
+        [
+            "sfincs:project:read",
+            "sfincs:project:write",
+            "sfincs:run:create",
+            "sfincs:run:publish",
+        ],
+    ),
+    (
+        "sfincs_viewer",
+        "SFINCS Viewer",
+        "Read-only access to SFINCS projects, flood maps, hydrographs, and A/B comparisons",
+        ["sfincs:project:read"],
+    ),
 ]
 
 
@@ -107,7 +143,12 @@ async def seed_defaults(session: AsyncSession) -> None:
     for code, name, description, perm_codes in DEFAULT_ROLES:
         role = existing_roles.get(code)
         if role is None:
-            role_service = "prolecturer" if code.startswith("prolecturer_") else "global"
+            if code.startswith("prolecturer_"):
+                role_service = "prolecturer"
+            elif code.startswith("sfincs_"):
+                role_service = "sfincs"
+            else:
+                role_service = "global"
             role = RoleRecord(
                 code=code,
                 name=name,
@@ -121,6 +162,21 @@ async def seed_defaults(session: AsyncSession) -> None:
                 session.add(
                     RolePermissionRecord(role_id=role.id, permission_id=perm_by_code[p_code].id)
                 )
+        else:
+            existing_rp_ids = set(
+                (
+                    await session.scalars(
+                        select(RolePermissionRecord.permission_id).where(
+                            RolePermissionRecord.role_id == role.id
+                        )
+                    )
+                ).all()
+            )
+            for p_code in perm_codes:
+                pid = perm_by_code[p_code].id
+                if pid not in existing_rp_ids:
+                    session.add(RolePermissionRecord(role_id=role.id, permission_id=pid))
+                    existing_rp_ids.add(pid)
 
     user_count = await session.scalar(select(func.count()).select_from(UserRecord)) or 0
     if user_count == 0:
